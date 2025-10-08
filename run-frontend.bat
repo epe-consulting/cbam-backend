@@ -18,7 +18,8 @@ node --version
 echo.
 
 REM Navigate to the frontend directory
-cd /d "%~dp0backend\my-react-app"
+cd /d "%~dp0frontend\my-react-app"
+echo Current directory: %CD%
 
 REM Check if node_modules exists
 if not exist "node_modules" (

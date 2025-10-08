@@ -21,7 +21,7 @@ try {
 Write-Host ""
 
 # Navigate to the frontend directory
-$frontendPath = Join-Path $PSScriptRoot "backend\my-react-app"
+$frontendPath = Join-Path $PSScriptRoot "frontend\my-react-app"
 Set-Location $frontendPath
 
 # Check if node_modules exists
