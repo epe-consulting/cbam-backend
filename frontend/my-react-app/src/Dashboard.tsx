@@ -19,6 +19,7 @@ import {
   ListItemText,
   Divider,
   Stack,
+  TextField,
 } from '@mui/material';
 import {
   TrendingDown,
@@ -33,6 +34,7 @@ import {
   BarChart,
   Notifications,
   Help,
+  ArrowBack,
 } from '@mui/icons-material';
 
 interface DashboardProps {
@@ -42,6 +44,7 @@ interface DashboardProps {
 const Dashboard: React.FC<DashboardProps> = ({ onLogout }) => {
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const [userName] = useState('John Doe'); // In real app, this would come from authentication
+  const [currentView, setCurrentView] = useState<'dashboard' | 'calculation' | 'report' | 'sharing' | 'analytics'>('dashboard');
 
   const handleMenuClick = (event: React.MouseEvent<HTMLElement>) => {
     setAnchorEl(event.currentTarget);
@@ -55,6 +58,210 @@ const Dashboard: React.FC<DashboardProps> = ({ onLogout }) => {
     setAnchorEl(null);
     onLogout();
   };
+
+  const handleNewCalculation = () => {
+    setCurrentView('calculation');
+  };
+
+  const handleGenerateReport = () => {
+    setCurrentView('report');
+  };
+
+  const handleShareWithClient = () => {
+    setCurrentView('sharing');
+  };
+
+  const handleViewAnalytics = () => {
+    setCurrentView('analytics');
+  };
+
+  const handleBackToDashboard = () => {
+    setCurrentView('dashboard');
+  };
+
+  // Calculation Page Component
+  const CalculationPage = () => (
+    <Container maxWidth="lg">
+      <Box mb={4}>
+        <Button startIcon={<ArrowBack />} onClick={handleBackToDashboard} sx={{ mb: 2 }}>
+          Back to Dashboard
+        </Button>
+        <Typography variant="h4" component="h1" gutterBottom sx={{ fontWeight: 700 }}>
+          New CBAM Calculation
+        </Typography>
+        <Typography variant="h6" color="text.secondary">
+          Calculate embedded emissions for your products
+        </Typography>
+      </Box>
+
+      <Paper elevation={2} sx={{ p: 4, borderRadius: 2 }}>
+        <Typography variant="h5" component="h2" gutterBottom sx={{ fontWeight: 600, mb: 3 }}>
+          Product Information
+        </Typography>
+        <Grid container spacing={3}>
+          <Grid size={{ xs: 12, md: 6 }}>
+            <TextField fullWidth label="Product Name" variant="outlined" />
+          </Grid>
+          <Grid size={{ xs: 12, md: 6 }}>
+            <TextField fullWidth label="Product Category" variant="outlined" />
+          </Grid>
+          <Grid size={{ xs: 12, md: 6 }}>
+            <TextField fullWidth label="Production Volume (tons)" type="number" variant="outlined" />
+          </Grid>
+          <Grid size={{ xs: 12, md: 6 }}>
+            <TextField fullWidth label="Energy Consumption (MWh)" type="number" variant="outlined" />
+          </Grid>
+          <Grid size={12}>
+            <Button variant="contained" size="large" startIcon={<Calculate />} sx={{ mt: 2 }}>
+              Calculate Emissions
+            </Button>
+          </Grid>
+        </Grid>
+      </Paper>
+    </Container>
+  );
+
+  // Report Generation Page Component
+  const ReportPage = () => (
+    <Container maxWidth="lg">
+      <Box mb={4}>
+        <Button startIcon={<ArrowBack />} onClick={handleBackToDashboard} sx={{ mb: 2 }}>
+          Back to Dashboard
+        </Button>
+        <Typography variant="h4" component="h1" gutterBottom sx={{ fontWeight: 700 }}>
+          Generate Report
+        </Typography>
+        <Typography variant="h6" color="text.secondary">
+          Create compliant CBAM reports for your calculations
+        </Typography>
+      </Box>
+
+      <Paper elevation={2} sx={{ p: 4, borderRadius: 2 }}>
+        <Typography variant="h5" component="h2" gutterBottom sx={{ fontWeight: 600, mb: 3 }}>
+          Report Configuration
+        </Typography>
+        <Grid container spacing={3}>
+          <Grid size={{ xs: 12, md: 6 }}>
+            <TextField fullWidth label="Report Period" variant="outlined" />
+          </Grid>
+          <Grid size={{ xs: 12, md: 6 }}>
+            <TextField fullWidth label="Report Type" variant="outlined" />
+          </Grid>
+          <Grid size={12}>
+            <TextField fullWidth multiline rows={4} label="Additional Notes" variant="outlined" />
+          </Grid>
+          <Grid size={12}>
+            <Button variant="contained" size="large" startIcon={<Description />} sx={{ mt: 2 }}>
+              Generate Report
+            </Button>
+          </Grid>
+        </Grid>
+      </Paper>
+    </Container>
+  );
+
+  // Client Sharing Page Component
+  const SharingPage = () => (
+    <Container maxWidth="lg">
+      <Box mb={4}>
+        <Button startIcon={<ArrowBack />} onClick={handleBackToDashboard} sx={{ mb: 2 }}>
+          Back to Dashboard
+        </Button>
+        <Typography variant="h4" component="h1" gutterBottom sx={{ fontWeight: 700 }}>
+          Share with Client
+        </Typography>
+        <Typography variant="h6" color="text.secondary">
+          Send emissions data to your EU clients securely
+        </Typography>
+      </Box>
+
+      <Paper elevation={2} sx={{ p: 4, borderRadius: 2 }}>
+        <Typography variant="h5" component="h2" gutterBottom sx={{ fontWeight: 600, mb: 3 }}>
+          Client Information
+        </Typography>
+        <Grid container spacing={3}>
+          <Grid size={{ xs: 12, md: 6 }}>
+            <TextField fullWidth label="Client Company Name" variant="outlined" />
+          </Grid>
+          <Grid size={{ xs: 12, md: 6 }}>
+            <TextField fullWidth label="Contact Email" type="email" variant="outlined" />
+          </Grid>
+          <Grid size={12}>
+            <TextField fullWidth label="Subject" variant="outlined" />
+          </Grid>
+          <Grid size={12}>
+            <TextField fullWidth multiline rows={4} label="Message" variant="outlined" />
+          </Grid>
+          <Grid size={12}>
+            <Button variant="contained" size="large" startIcon={<Send />} sx={{ mt: 2 }}>
+              Send to Client
+            </Button>
+          </Grid>
+        </Grid>
+      </Paper>
+    </Container>
+  );
+
+  // Analytics Page Component
+  const AnalyticsPage = () => (
+    <Container maxWidth="lg">
+      <Box mb={4}>
+        <Button startIcon={<ArrowBack />} onClick={handleBackToDashboard} sx={{ mb: 2 }}>
+          Back to Dashboard
+        </Button>
+        <Typography variant="h4" component="h1" gutterBottom sx={{ fontWeight: 700 }}>
+          Analytics Dashboard
+        </Typography>
+        <Typography variant="h6" color="text.secondary">
+          View performance metrics and insights
+        </Typography>
+      </Box>
+
+      <Grid container spacing={3}>
+        <Grid size={{ xs: 12, md: 6 }}>
+          <Paper elevation={2} sx={{ p: 4, borderRadius: 2, height: '100%' }}>
+            <Typography variant="h6" gutterBottom sx={{ fontWeight: 600 }}>
+              Monthly Emissions Trend
+            </Typography>
+            <Box sx={{ height: 200, bgcolor: 'grey.100', borderRadius: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <Typography color="text.secondary">Chart placeholder</Typography>
+            </Box>
+          </Paper>
+        </Grid>
+        <Grid size={{ xs: 12, md: 6 }}>
+          <Paper elevation={2} sx={{ p: 4, borderRadius: 2, height: '100%' }}>
+            <Typography variant="h6" gutterBottom sx={{ fontWeight: 600 }}>
+              Sector Breakdown
+            </Typography>
+            <Box sx={{ height: 200, bgcolor: 'grey.100', borderRadius: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <Typography color="text.secondary">Pie chart placeholder</Typography>
+            </Box>
+          </Paper>
+        </Grid>
+        <Grid size={12}>
+          <Paper elevation={2} sx={{ p: 4, borderRadius: 2 }}>
+            <Typography variant="h6" gutterBottom sx={{ fontWeight: 600 }}>
+              Detailed Analytics
+            </Typography>
+            <Stack spacing={2}>
+              <Box display="flex" justifyContent="space-between" alignItems="center" p={2} sx={{ bgcolor: 'grey.50', borderRadius: 1 }}>
+                <Typography>Total CO2 Emissions (tons)</Typography>
+                <Typography variant="h6" color="primary">1,234.56</Typography>
+              </Box>
+              <Box display="flex" justifyContent="space-between" alignItems="center" p={2} sx={{ bgcolor: 'grey.50', borderRadius: 1 }}>
+                <Typography>Compliance Rate</Typography>
+                <Typography variant="h6" color="success.main">99.8%</Typography>
+              </Box>
+              <Box display="flex" justifyContent="space-between" alignItems="center" p={2} sx={{ bgcolor: 'grey.50', borderRadius: 1 }}>
+                <Typography>Reports Generated</Typography>
+                <Typography variant="h6" color="info.main">24</Typography>
+              </Box>
+            </Stack>
+          </Paper>
+        </Grid>
+      </Grid>
+    </Container>
+  );
 
   const dashboardCards = [
     {
@@ -145,6 +352,7 @@ const Dashboard: React.FC<DashboardProps> = ({ onLogout }) => {
 
       {/* Main Content */}
       <Box sx={{ pt: 10, pb: 4 }}>
+        {currentView === 'dashboard' && (
         <Container maxWidth="lg">
           {/* Welcome Section */}
           <Box mb={4}>
@@ -203,14 +411,15 @@ const Dashboard: React.FC<DashboardProps> = ({ onLogout }) => {
             </Typography>
             <Grid container spacing={2}>
               <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-                <Button
-                  variant="contained"
-                  startIcon={<Calculate />}
-                  fullWidth
-                  sx={{ py: 1.5 }}
-                >
-                  New Calculation
-                </Button>
+            <Button
+              variant="contained"
+              startIcon={<Calculate />}
+              fullWidth
+              sx={{ py: 1.5 }}
+              onClick={handleNewCalculation}
+            >
+              New Calculation
+            </Button>
               </Grid>
               <Grid size={{ xs: 12, sm: 6, md: 3 }}>
                 <Button
@@ -218,6 +427,7 @@ const Dashboard: React.FC<DashboardProps> = ({ onLogout }) => {
                   startIcon={<Description />}
                   fullWidth
                   sx={{ py: 1.5 }}
+                  onClick={handleGenerateReport}
                 >
                   Generate Report
                 </Button>
@@ -228,6 +438,7 @@ const Dashboard: React.FC<DashboardProps> = ({ onLogout }) => {
                   startIcon={<Send />}
                   fullWidth
                   sx={{ py: 1.5 }}
+                  onClick={handleShareWithClient}
                 >
                   Share with Client
                 </Button>
@@ -238,6 +449,7 @@ const Dashboard: React.FC<DashboardProps> = ({ onLogout }) => {
                   startIcon={<BarChart />}
                   fullWidth
                   sx={{ py: 1.5 }}
+                  onClick={handleViewAnalytics}
                 >
                   View Analytics
                 </Button>
@@ -293,6 +505,12 @@ const Dashboard: React.FC<DashboardProps> = ({ onLogout }) => {
             </Stack>
           </Paper>
         </Container>
+        )}
+
+        {currentView === 'calculation' && <CalculationPage />}
+        {currentView === 'report' && <ReportPage />}
+        {currentView === 'sharing' && <SharingPage />}
+        {currentView === 'analytics' && <AnalyticsPage />}
       </Box>
     </Box>
   );
