@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Routes, Route, useNavigate, Outlet, useLocation } from 'react-router-dom';
+import { useNavigate, Outlet, useLocation } from 'react-router-dom';
 import {
   AppBar,
   Toolbar,
@@ -28,11 +28,9 @@ import {
   AccountCircle,
   Logout,
   Settings,
-  Dashboard as DashboardIcon,
   Calculate,
   Description,
   Send,
-  BarChart,
   Notifications,
   Help,
   ArrowBack,
@@ -45,7 +43,7 @@ interface DashboardProps {
 const Dashboard: React.FC<DashboardProps> = ({ onLogout }) => {
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const [userName] = useState('John Doe'); // In real app, this would come from authentication
-  const [currentView, setCurrentView] = useState<'dashboard' | 'calculation' | 'report' | 'sharing' | 'analytics'>('dashboard');
+  const [currentView, setCurrentView] = useState<'dashboard' | 'calculation' | 'report' | 'sharing'>('dashboard');
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -74,55 +72,9 @@ const Dashboard: React.FC<DashboardProps> = ({ onLogout }) => {
     setCurrentView('sharing');
   };
 
-  const handleViewAnalytics = () => {
-    setCurrentView('analytics');
-  };
-
   const handleBackToDashboard = () => {
     setCurrentView('dashboard');
   };
-
-  // Calculation Page Component
-  const CalculationPage = () => (
-    <Container maxWidth="lg">
-      <Box mb={4}>
-        <Button startIcon={<ArrowBack />} onClick={handleBackToDashboard} sx={{ mb: 2 }}>
-          Back to Dashboard
-        </Button>
-        <Typography variant="h4" component="h1" gutterBottom sx={{ fontWeight: 700 }}>
-          New CBAM Calculation
-        </Typography>
-        <Typography variant="h6" color="text.secondary">
-          Calculate embedded emissions for your products
-        </Typography>
-      </Box>
-
-      <Paper elevation={2} sx={{ p: 4, borderRadius: 2 }}>
-        <Typography variant="h5" component="h2" gutterBottom sx={{ fontWeight: 600, mb: 3 }}>
-          Product Information
-        </Typography>
-        <Grid container spacing={3}>
-          <Grid size={{ xs: 12, md: 6 }}>
-            <TextField fullWidth label="Product Name" variant="outlined" />
-          </Grid>
-          <Grid size={{ xs: 12, md: 6 }}>
-            <TextField fullWidth label="Product Category" variant="outlined" />
-          </Grid>
-          <Grid size={{ xs: 12, md: 6 }}>
-            <TextField fullWidth label="Production Volume (tons)" type="number" variant="outlined" />
-          </Grid>
-          <Grid size={{ xs: 12, md: 6 }}>
-            <TextField fullWidth label="Energy Consumption (MWh)" type="number" variant="outlined" />
-          </Grid>
-          <Grid size={12}>
-            <Button variant="contained" size="large" startIcon={<Calculate />} sx={{ mt: 2 }}>
-              Calculate Emissions
-            </Button>
-          </Grid>
-        </Grid>
-      </Paper>
-    </Container>
-  );
 
   // Report Generation Page Component
   const ReportPage = () => (
@@ -205,67 +157,6 @@ const Dashboard: React.FC<DashboardProps> = ({ onLogout }) => {
     </Container>
   );
 
-  // Analytics Page Component
-  const AnalyticsPage = () => (
-    <Container maxWidth="lg">
-      <Box mb={4}>
-        <Button startIcon={<ArrowBack />} onClick={handleBackToDashboard} sx={{ mb: 2 }}>
-          Back to Dashboard
-        </Button>
-        <Typography variant="h4" component="h1" gutterBottom sx={{ fontWeight: 700 }}>
-          Analytics Dashboard
-        </Typography>
-        <Typography variant="h6" color="text.secondary">
-          View performance metrics and insights
-        </Typography>
-      </Box>
-
-      <Grid container spacing={3}>
-        <Grid size={{ xs: 12, md: 6 }}>
-          <Paper elevation={2} sx={{ p: 4, borderRadius: 2, height: '100%' }}>
-            <Typography variant="h6" gutterBottom sx={{ fontWeight: 600 }}>
-              Monthly Emissions Trend
-            </Typography>
-            <Box sx={{ height: 200, bgcolor: 'grey.100', borderRadius: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Typography color="text.secondary">Chart placeholder</Typography>
-            </Box>
-          </Paper>
-        </Grid>
-        <Grid size={{ xs: 12, md: 6 }}>
-          <Paper elevation={2} sx={{ p: 4, borderRadius: 2, height: '100%' }}>
-            <Typography variant="h6" gutterBottom sx={{ fontWeight: 600 }}>
-              Sector Breakdown
-            </Typography>
-            <Box sx={{ height: 200, bgcolor: 'grey.100', borderRadius: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Typography color="text.secondary">Pie chart placeholder</Typography>
-            </Box>
-          </Paper>
-        </Grid>
-        <Grid size={12}>
-          <Paper elevation={2} sx={{ p: 4, borderRadius: 2 }}>
-            <Typography variant="h6" gutterBottom sx={{ fontWeight: 600 }}>
-              Detailed Analytics
-            </Typography>
-            <Stack spacing={2}>
-              <Box display="flex" justifyContent="space-between" alignItems="center" p={2} sx={{ bgcolor: 'grey.50', borderRadius: 1 }}>
-                <Typography>Total CO2 Emissions (tons)</Typography>
-                <Typography variant="h6" color="primary">1,234.56</Typography>
-              </Box>
-              <Box display="flex" justifyContent="space-between" alignItems="center" p={2} sx={{ bgcolor: 'grey.50', borderRadius: 1 }}>
-                <Typography>Compliance Rate</Typography>
-                <Typography variant="h6" color="success.main">99.8%</Typography>
-              </Box>
-              <Box display="flex" justifyContent="space-between" alignItems="center" p={2} sx={{ bgcolor: 'grey.50', borderRadius: 1 }}>
-                <Typography>Reports Generated</Typography>
-                <Typography variant="h6" color="info.main">24</Typography>
-              </Box>
-            </Stack>
-          </Paper>
-        </Grid>
-      </Grid>
-    </Container>
-  );
-
   const dashboardCards = [
     {
       title: 'CBAM Calculations',
@@ -290,14 +181,6 @@ const Dashboard: React.FC<DashboardProps> = ({ onLogout }) => {
       color: '#7c3aed',
       count: '24',
       label: 'Shared Reports'
-    },
-    {
-      title: 'Analytics',
-      description: 'View performance metrics',
-      icon: <BarChart />,
-      color: '#f59e0b',
-      count: '99.8%',
-      label: 'Accuracy Rate'
     }
   ];
 
@@ -370,7 +253,7 @@ const Dashboard: React.FC<DashboardProps> = ({ onLogout }) => {
           {/* Dashboard Cards */}
           <Grid container spacing={3} sx={{ mb: 4 }}>
             {dashboardCards.map((card, index) => (
-              <Grid size={{ xs: 12, sm: 6, md: 3 }} key={index}>
+              <Grid size={{ xs: 12, sm: 6, md: 4 }} key={index}>
                 <Card 
                   sx={{ 
                     height: '100%',
@@ -383,22 +266,22 @@ const Dashboard: React.FC<DashboardProps> = ({ onLogout }) => {
                     transition: 'all 0.3s ease',
                   }}
                 >
-                  <CardContent sx={{ p: 3 }}>
-                    <Box display="flex" alignItems="center" justifyContent="space-between" mb={2}>
-                      <Avatar sx={{ bgcolor: card.color, width: 48, height: 48 }}>
+                  <CardContent sx={{ p: 4 }}>
+                    <Box display="flex" alignItems="center" justifyContent="space-between" mb={3}>
+                      <Avatar sx={{ bgcolor: card.color, width: 56, height: 56 }}>
                         {card.icon}
                       </Avatar>
-                      <Typography variant="h4" component="div" sx={{ fontWeight: 700, color: card.color }}>
+                      <Typography variant="h3" component="div" sx={{ fontWeight: 700, color: card.color }}>
                         {card.count}
                       </Typography>
                     </Box>
-                    <Typography variant="h6" component="h3" gutterBottom sx={{ fontWeight: 600 }}>
+                    <Typography variant="h5" component="h3" gutterBottom sx={{ fontWeight: 600, mb: 1 }}>
                       {card.title}
                     </Typography>
-                    <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                    <Typography variant="body1" color="text.secondary" sx={{ mb: 2 }}>
                       {card.description}
                     </Typography>
-                    <Typography variant="caption" color="text.secondary">
+                    <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 500 }}>
                       {card.label}
                     </Typography>
                   </CardContent>
@@ -413,48 +296,40 @@ const Dashboard: React.FC<DashboardProps> = ({ onLogout }) => {
               Quick Actions
             </Typography>
             <Grid container spacing={2}>
-              <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-            <Button
-              variant="contained"
-              startIcon={<Calculate />}
-              fullWidth
-              sx={{ py: 1.5 }}
-              onClick={handleNewCalculation}
-            >
-              New Calculation
-            </Button>
+              <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+                <Button
+                  variant="contained"
+                  startIcon={<Calculate />}
+                  fullWidth
+                  size="large"
+                  sx={{ py: 2 }}
+                  onClick={handleNewCalculation}
+                >
+                  New Calculation
+                </Button>
               </Grid>
-              <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+              <Grid size={{ xs: 12, sm: 6, md: 4 }}>
                 <Button
                   variant="outlined"
                   startIcon={<Description />}
                   fullWidth
-                  sx={{ py: 1.5 }}
+                  size="large"
+                  sx={{ py: 2 }}
                   onClick={handleGenerateReport}
                 >
                   Generate Report
                 </Button>
               </Grid>
-              <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+              <Grid size={{ xs: 12, sm: 6, md: 4 }}>
                 <Button
                   variant="outlined"
                   startIcon={<Send />}
                   fullWidth
-                  sx={{ py: 1.5 }}
+                  size="large"
+                  sx={{ py: 2 }}
                   onClick={handleShareWithClient}
                 >
                   Share with Client
-                </Button>
-              </Grid>
-              <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-                <Button
-                  variant="outlined"
-                  startIcon={<BarChart />}
-                  fullWidth
-                  sx={{ py: 1.5 }}
-                  onClick={handleViewAnalytics}
-                >
-                  View Analytics
                 </Button>
               </Grid>
             </Grid>
@@ -512,7 +387,6 @@ const Dashboard: React.FC<DashboardProps> = ({ onLogout }) => {
 
         {currentView === 'report' && <ReportPage />}
         {currentView === 'sharing' && <SharingPage />}
-        {currentView === 'analytics' && <AnalyticsPage />}
         <Outlet />
       </Box>
     </Box>
