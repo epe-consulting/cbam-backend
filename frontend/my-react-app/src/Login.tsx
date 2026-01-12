@@ -10,6 +10,7 @@ import {
   Stack,
   Divider,
   Alert,
+  CircularProgress,
 } from '@mui/material';
 import {
   TrendingDown,
@@ -23,20 +24,67 @@ interface LoginProps {
   onLoginSuccess: () => void;
 }
 
+interface LoginResponse {
+  success: boolean;
+  token?: string;
+  user?: {
+    id: number;
+    username: string;
+    email: string;
+    role: string;
+    companyName: string;
+  };
+  message?: string;
+}
+
+const API_BASE_URL = 'http://localhost:8080';
+
 const Login: React.FC<LoginProps> = ({ onBack, onLoginSuccess }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
   const [showForgotPassword, setShowForgotPassword] = useState(false);
   const [forgotPasswordEmail, setForgotPasswordEmail] = useState('');
   const [forgotPasswordMessage, setForgotPasswordMessage] = useState('');
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    // No validation needed - redirect directly to dashboard
-    console.log('Login attempt:', { email, password });
-    // Redirect to dashboard
-    onLoginSuccess();
+    setError('');
+    setLoading(true);
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/auth/login`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          email: email,
+          password: password,
+        }),
+      });
+
+      const data: LoginResponse = await response.json();
+
+      if (response.ok && data.success && data.token) {
+        // Store token and user info in localStorage
+        localStorage.setItem('token', data.token);
+        if (data.user) {
+          localStorage.setItem('user', JSON.stringify(data.user));
+        }
+        // Redirect to dashboard
+        onLoginSuccess();
+      } else {
+        // Handle error response
+        setError(data.message || 'Login failed. Please check your credentials.');
+      }
+    } catch (err) {
+      console.error('Login error:', err);
+      setError('Unable to connect to the server. Please try again later.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleForgotPassword = (e: React.FormEvent) => {
@@ -120,9 +168,14 @@ const Login: React.FC<LoginProps> = ({ onBack, onLoginSuccess }) => {
                   variant="contained"
                   size="large"
                   fullWidth
+                  disabled={loading}
                   sx={{ py: 1.5, fontSize: '1.1rem' }}
                 >
-                  Sign In
+                  {loading ? (
+                    <CircularProgress size={24} color="inherit" />
+                  ) : (
+                    'Sign In'
+                  )}
                 </Button>
               </Stack>
             </Box>

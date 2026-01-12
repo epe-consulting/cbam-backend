@@ -29,12 +29,12 @@ public class AuthController {
     @PostMapping("/login")
     public ResponseEntity<Map<String, Object>> login(@Valid @RequestBody LoginRequest loginRequest) {
         try {
-            // Find user
-            User user = userRepository.findByUsername(loginRequest.getUsername())
-                    .orElseThrow(() -> new RuntimeException("Invalid username or password"));
+            // Find user by email
+            User user = userRepository.findByEmail(loginRequest.getEmail())
+                    .orElseThrow(() -> new RuntimeException("Invalid email or password"));
             
             if (!passwordEncoder.matches(loginRequest.getPassword(), user.getPassword())) {
-                throw new RuntimeException("Invalid username or password");
+                throw new RuntimeException("Invalid email or password");
             }
             
             String token = tokenProvider.generateToken(user.getUsername(), "USER");

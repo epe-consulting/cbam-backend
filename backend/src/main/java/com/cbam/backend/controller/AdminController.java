@@ -36,12 +36,12 @@ public class AdminController {
     @PostMapping("/auth/login")
     public ResponseEntity<Map<String, Object>> login(@Valid @RequestBody LoginRequest loginRequest) {
         try {
-            // Find admin
-            Admin admin = adminRepository.findByUsername(loginRequest.getUsername())
-                    .orElseThrow(() -> new RuntimeException("Invalid username or password"));
+            // Find admin by email
+            Admin admin = adminRepository.findByEmail(loginRequest.getEmail())
+                    .orElseThrow(() -> new RuntimeException("Invalid email or password"));
             
             if (!passwordEncoder.matches(loginRequest.getPassword(), admin.getPassword())) {
-                throw new RuntimeException("Invalid username or password");
+                throw new RuntimeException("Invalid email or password");
             }
             
             String token = tokenProvider.generateToken(admin.getUsername(), "ADMIN");
