@@ -47,6 +47,7 @@ bin/
 
 # Spring Boot
 application-local.properties
+application.properties
 
 # OS
 .DS_Store
