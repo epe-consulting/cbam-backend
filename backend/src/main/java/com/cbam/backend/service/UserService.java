@@ -1,5 +1,6 @@
 package com.cbam.backend.service;
 
+import com.cbam.backend.dto.CreateUserRequest;
 import com.cbam.backend.model.User;
 import com.cbam.backend.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,6 +17,26 @@ public class UserService {
     @Autowired
     private PasswordEncoder passwordEncoder;
     
-    // Add user-related methods here as needed
+    @Transactional
+    public User createUser(CreateUserRequest request) {
+        // Check if username already exists
+        if (userRepository.existsByUsername(request.getUsername())) {
+            throw new RuntimeException("Username already exists: " + request.getUsername());
+        }
+        
+        // Check if email already exists
+        if (userRepository.existsByEmail(request.getEmail())) {
+            throw new RuntimeException("Email already exists: " + request.getEmail());
+        }
+        
+        // Create new user
+        User user = new User();
+        user.setUsername(request.getUsername());
+        user.setEmail(request.getEmail());
+        user.setPassword(passwordEncoder.encode(request.getPassword()));
+        user.setCompanyName(request.getCompanyName());
+        
+        return userRepository.save(user);
+    }
 }
 

@@ -1,9 +1,7 @@
 package com.cbam.backend.controller;
 
 import com.cbam.backend.dto.LoginRequest;
-import com.cbam.backend.model.Admin;
 import com.cbam.backend.model.User;
-import com.cbam.backend.repository.AdminRepository;
 import com.cbam.backend.repository.UserRepository;
 import com.cbam.backend.security.JwtTokenProvider;
 import jakarta.validation.Valid;
@@ -16,14 +14,11 @@ import java.util.HashMap;
 import java.util.Map;
 
 @RestController
-@RequestMapping("/api/auth")
+@RequestMapping("/auth")
 public class AuthController {
     
     @Autowired
     private UserRepository userRepository;
-    
-    @Autowired
-    private AdminRepository adminRepository;
     
     @Autowired
     private PasswordEncoder passwordEncoder;
@@ -34,29 +29,7 @@ public class AuthController {
     @PostMapping("/login")
     public ResponseEntity<Map<String, Object>> login(@Valid @RequestBody LoginRequest loginRequest) {
         try {
-            // Try to find as Admin first
-            Admin admin = adminRepository.findByUsername(loginRequest.getUsername()).orElse(null);
-            if (admin != null) {
-                if (!passwordEncoder.matches(loginRequest.getPassword(), admin.getPassword())) {
-                    throw new RuntimeException("Invalid username or password");
-                }
-                
-                String token = tokenProvider.generateToken(admin.getUsername(), "ADMIN");
-                
-                Map<String, Object> response = new HashMap<>();
-                response.put("success", true);
-                response.put("token", token);
-                response.put("user", Map.of(
-                    "id", admin.getId(),
-                    "username", admin.getUsername(),
-                    "email", admin.getEmail(),
-                    "role", "ADMIN"
-                ));
-                
-                return ResponseEntity.ok(response);
-            }
-            
-            // Try to find as User
+            // Find user
             User user = userRepository.findByUsername(loginRequest.getUsername())
                     .orElseThrow(() -> new RuntimeException("Invalid username or password"));
             
