@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Routes, Route, useNavigate, Outlet, useLocation } from 'react-router-dom';
 import {
   AppBar,
   Toolbar,
@@ -45,6 +46,8 @@ const Dashboard: React.FC<DashboardProps> = ({ onLogout }) => {
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const [userName] = useState('John Doe'); // In real app, this would come from authentication
   const [currentView, setCurrentView] = useState<'dashboard' | 'calculation' | 'report' | 'sharing' | 'analytics'>('dashboard');
+  const navigate = useNavigate();
+  const location = useLocation();
 
   const handleMenuClick = (event: React.MouseEvent<HTMLElement>) => {
     setAnchorEl(event.currentTarget);
@@ -60,7 +63,7 @@ const Dashboard: React.FC<DashboardProps> = ({ onLogout }) => {
   };
 
   const handleNewCalculation = () => {
-    setCurrentView('calculation');
+    navigate('/dashboard/new-calculation');
   };
 
   const handleGenerateReport = () => {
@@ -352,7 +355,7 @@ const Dashboard: React.FC<DashboardProps> = ({ onLogout }) => {
 
       {/* Main Content */}
       <Box sx={{ pt: 10, pb: 4 }}>
-        {currentView === 'dashboard' && (
+        {location.pathname === '/dashboard' && (
         <Container maxWidth="lg">
           {/* Welcome Section */}
           <Box mb={4}>
@@ -507,10 +510,10 @@ const Dashboard: React.FC<DashboardProps> = ({ onLogout }) => {
         </Container>
         )}
 
-        {currentView === 'calculation' && <CalculationPage />}
         {currentView === 'report' && <ReportPage />}
         {currentView === 'sharing' && <SharingPage />}
         {currentView === 'analytics' && <AnalyticsPage />}
+        <Outlet />
       </Box>
     </Box>
   );

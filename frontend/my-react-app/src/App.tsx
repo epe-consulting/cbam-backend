@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Routes, Route, useNavigate } from 'react-router-dom';
 import {
   AppBar,
   Toolbar,
@@ -23,6 +24,7 @@ import {
 } from '@mui/material';
 import Login from './Login';
 import Dashboard from './Dashboard';
+import NewCalculation from './NewCalculation';
 import {
   TrendingDown,
   Shield,
@@ -445,7 +447,7 @@ const Benefit: React.FC<BenefitProps> = ({ title, description }) => {
 const CBAMLandingPage: React.FC = () => {
   const [language, setLanguage] = useState<Language>('en');
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
-  const [currentPage, setCurrentPage] = useState<'home' | 'login' | 'dashboard'>('home');
+  const navigate = useNavigate();
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   const t = translations[language];
@@ -471,28 +473,8 @@ const CBAMLandingPage: React.FC = () => {
   };
 
   const handleLoginClick = () => {
-    setCurrentPage('login');
+    navigate('/login');
   };
-
-  const handleBackToHome = () => {
-    setCurrentPage('home');
-  };
-
-  const handleLoginSuccess = () => {
-    setCurrentPage('dashboard');
-  };
-
-  const handleLogout = () => {
-    setCurrentPage('home');
-  };
-
-  if (currentPage === 'login') {
-    return <Login onBack={handleBackToHome} onLoginSuccess={handleLoginSuccess} />;
-  }
-
-  if (currentPage === 'dashboard') {
-    return <Dashboard onLogout={handleLogout} />;
-  }
 
   return (
     <Box sx={{ minHeight: '100vh', bgcolor: 'background.default' }}>
@@ -882,4 +864,36 @@ const CBAMLandingPage: React.FC = () => {
   );
 };
 
-export default CBAMLandingPage;
+const App: React.FC = () => {
+  const navigate = useNavigate();
+
+  const handleBackToHome = () => {
+    navigate('/');
+  };
+
+  const handleLoginSuccess = () => {
+    navigate('/dashboard');
+  };
+
+  const handleLogout = () => {
+    navigate('/');
+  };
+
+  return (
+    <Routes>
+      <Route path="/" element={<CBAMLandingPage />} />
+      <Route 
+        path="/login" 
+        element={<Login onBack={handleBackToHome} onLoginSuccess={handleLoginSuccess} />} 
+      />
+      <Route 
+        path="/dashboard" 
+        element={<Dashboard onLogout={handleLogout} />}
+      >
+        <Route path="new-calculation" element={<NewCalculation />} />
+      </Route>
+    </Routes>
+  );
+};
+
+export default App;
