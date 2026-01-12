@@ -1,3 +1,2 @@
 # Application Properties (contains sensitive data like passwords)
 backend/src/main/resources/application.properties
-
