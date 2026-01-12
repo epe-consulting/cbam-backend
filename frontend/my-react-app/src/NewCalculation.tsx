@@ -121,10 +121,10 @@ const NewCalculation: React.FC = () => {
         {step === 2 && (
           <>
             <Typography variant="h5" component="h2" gutterBottom sx={{ fontWeight: 600, mb: 3 }}>
-              {category} Calculation Details
+              Product: {productName}
             </Typography>
             <Typography variant="body1" color="text.secondary" sx={{ mb: 3 }}>
-              Product: {productName}
+              Category: {category}
             </Typography>
             <Grid container spacing={3}>
               <Grid size={12}>
