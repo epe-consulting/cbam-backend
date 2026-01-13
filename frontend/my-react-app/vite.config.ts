@@ -12,6 +12,11 @@ export default defineConfig({
     host: '0.0.0.0',
     port: parseInt(process.env.PORT || '5173'),
     strictPort: false,
+    allowedHosts: [
+      'frontend-production-ceaf.up.railway.app',
+      '.railway.app',
+      'localhost'
+    ],
   },
   build: {
     outDir: 'dist',
