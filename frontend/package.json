@@ -1,0 +1,15 @@
+{
+  "name": "cbam-frontend",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "install": "cd my-react-app && npm install",
+    "build": "cd my-react-app && npm run build",
+    "start": "cd my-react-app && npm run start"
+  },
+  "engines": {
+    "node": ">=18.0.0",
+    "npm": ">=9.0.0"
+  }
+}
+
