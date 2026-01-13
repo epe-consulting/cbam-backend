@@ -2,11 +2,11 @@
 nixPkgs = ["nodejs_20", "npm"]
 
 [phases.install]
-cmds = ["cd my-react-app && npm ci"]
+cmds = ["npm ci"]
 
 [phases.build]
-cmds = ["cd my-react-app && npm run build"]
+cmds = ["npm run build"]
 
 [start]
-cmd = "cd my-react-app && npx serve -s dist -l $PORT"
+cmd = "npx serve -s dist -l $PORT --cors"
 
