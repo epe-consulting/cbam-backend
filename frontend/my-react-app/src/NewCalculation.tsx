@@ -40,6 +40,22 @@ const NewCalculation: React.FC = () => {
     return slug.split('-').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
   };
 
+  // Helper function to convert product type to URL slug
+  const productTypeToSlug = (productType: string) => {
+    if (productType === 'products') {
+      return 'al-products';
+    }
+    return productType; // 'unwrought' stays as is
+  };
+
+  // Helper function to convert URL slug to product type
+  const slugToProductType = (slug: string) => {
+    if (slug === 'al-products') {
+      return 'products';
+    }
+    return slug; // 'unwrought' stays as is
+  };
+
   // Initialize from URL params on mount
   useEffect(() => {
     if (categoryParam && !category) {
@@ -49,8 +65,8 @@ const NewCalculation: React.FC = () => {
         setStep(2);
       }
     }
-    if (productTypeParam && !aluminumProductType && (productTypeParam === 'unwrought' || productTypeParam === 'products')) {
-      setAluminumProductType(productTypeParam);
+    if (productTypeParam && !aluminumProductType && (productTypeParam === 'unwrought' || productTypeParam === 'al-products')) {
+      setAluminumProductType(slugToProductType(productTypeParam));
       setStep(3);
     }
   }, [categoryParam, productTypeParam]);
@@ -85,8 +101,9 @@ const NewCalculation: React.FC = () => {
       }
       if (category === 'Aluminium' && aluminumProductType) {
         const slug = categoryToSlug(category);
+        const productTypeSlug = productTypeToSlug(aluminumProductType);
         // Navigate first, then update step
-        navigate(`/dashboard/new-calculation/${slug}/${aluminumProductType}`, { replace: true });
+        navigate(`/dashboard/new-calculation/${slug}/${productTypeSlug}`, { replace: true });
         setStep(3);
       } else {
         setStep(3);
