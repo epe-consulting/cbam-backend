@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import {
   Container,
   Box,
@@ -12,6 +12,10 @@ import {
   MenuItem,
   FormControl,
   InputLabel,
+  Radio,
+  RadioGroup,
+  FormControlLabel,
+  FormLabel,
 } from '@mui/material';
 import {
   ArrowBack,
@@ -20,13 +24,37 @@ import {
 
 const NewCalculation: React.FC = () => {
   const navigate = useNavigate();
+  const { categoryParam, productTypeParam } = useParams<{ categoryParam?: string; productTypeParam?: string }>();
   const [category, setCategory] = useState('');
   const [productName, setProductName] = useState('');
   const [step, setStep] = useState(1);
+  const [aluminumProductType, setAluminumProductType] = useState('');
 
-  const handleBackToDashboard = () => {
-    navigate('/dashboard');
+  // Helper function to convert category name to URL slug
+  const categoryToSlug = (cat: string) => {
+    return cat.toLowerCase().split(/\s+/).join('-');
   };
+
+  // Helper function to convert URL slug to category name
+  const slugToCategory = (slug: string) => {
+    return slug.split('-').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+  };
+
+  // Initialize from URL params on mount
+  useEffect(() => {
+    if (categoryParam && !category) {
+      const categoryFromUrl = slugToCategory(categoryParam);
+      if (categories.includes(categoryFromUrl)) {
+        setCategory(categoryFromUrl);
+        setStep(2);
+      }
+    }
+    if (productTypeParam && !aluminumProductType && (productTypeParam === 'unwrought' || productTypeParam === 'products')) {
+      setAluminumProductType(productTypeParam);
+      setStep(3);
+    }
+  }, [categoryParam, productTypeParam]);
+
 
   const categories = [
     'Cement',
@@ -37,20 +65,57 @@ const NewCalculation: React.FC = () => {
     'Hydrogen'
   ];
 
+  const handleBackToDashboard = () => {
+    navigate('/dashboard');
+  };
+
   const handleNext = () => {
     if (step === 1) {
       if (!category || !productName) {
-        return; // Could add validation/error message here
+        return;
       }
+      const slug = categoryToSlug(category);
+      // Navigate first, then update step
+      navigate(`/dashboard/new-calculation/${slug}`, { replace: true });
       setStep(2);
+    } else if (step === 2) {
+      // If Aluminium and no product type selected, don't proceed
+      if (category === 'Aluminium' && !aluminumProductType) {
+        return;
+      }
+      if (category === 'Aluminium' && aluminumProductType) {
+        const slug = categoryToSlug(category);
+        // Navigate first, then update step
+        navigate(`/dashboard/new-calculation/${slug}/${aluminumProductType}`, { replace: true });
+        setStep(3);
+      } else {
+        setStep(3);
+      }
     }
-    // Add more steps as needed
   };
 
   const handleBack = () => {
-    if (step > 1) {
-      setStep(step - 1);
-    } else {
+    if (step === 3) {
+      // Going back from step 3 to step 2
+      if (category === 'Aluminium' && aluminumProductType) {
+        // Go back to category URL (remove product type)
+        const slug = categoryToSlug(category);
+        navigate(`/dashboard/new-calculation/${slug}`, { replace: true });
+        setAluminumProductType(''); // Clear product type when going back
+        setStep(2);
+      } else if (category) {
+        // For non-Aluminium, go back to category URL
+        const slug = categoryToSlug(category);
+        navigate(`/dashboard/new-calculation/${slug}`, { replace: true });
+        setStep(2);
+      } else {
+        setStep(2);
+      }
+    } else if (step === 2) {
+      // Going back from step 2 to step 1
+      navigate('/dashboard/new-calculation', { replace: true });
+      setStep(1);
+    } else if (step === 1) {
       navigate('/dashboard');
     }
   };
@@ -91,7 +156,9 @@ const NewCalculation: React.FC = () => {
                   <Select
                     value={category}
                     label="Product Category"
-                    onChange={(e) => setCategory(e.target.value)}
+                    onChange={(e) => {
+                      setCategory(e.target.value);
+                    }}
                   >
                     {categories.map((cat) => (
                       <MenuItem key={cat} value={cat}>
@@ -118,13 +185,117 @@ const NewCalculation: React.FC = () => {
           </>
         )}
 
-        {step === 2 && (
+        {step === 2 && category === 'Aluminium' && (
+          <>
+            <Typography variant="h6" component="h3" gutterBottom sx={{ fontWeight: 600, mb: 2 }}>
+              Šta uvoznik/importer prijavljuje? (koji CBAM proizvod)
+            </Typography>
+            <Grid container spacing={3}>
+              <Grid size={12}>
+                <FormControl component="fieldset" fullWidth>
+                  <FormLabel component="legend" sx={{ mb: 2, fontWeight: 500 }}>
+                    Odaberite jednu opciju:
+                  </FormLabel>
+                  <RadioGroup
+                    value={aluminumProductType}
+                    onChange={(e) => {
+                      setAluminumProductType(e.target.value);
+                    }}
+                  >
+                    <FormControlLabel
+                      value="unwrought"
+                      control={<Radio />}
+                      label="Unwrought aluminium (CN 7601…) – ingoti, blokovi, gredice"
+                      sx={{ mb: 2 }}
+                    />
+                    <FormControlLabel
+                      value="products"
+                      control={<Radio />}
+                      label="Aluminium products (žica, limovi, folije, profili, cijevi itd.)"
+                    />
+                  </RadioGroup>
+                </FormControl>
+              </Grid>
+              <Grid size={12}>
+                <Box display="flex" justifyContent="space-between" sx={{ mt: 2 }}>
+                  <Button 
+                    variant="outlined" 
+                    size="large" 
+                    startIcon={<ArrowBack />}
+                    onClick={handleBack}
+                  >
+                    Back
+                  </Button>
+                  <Button 
+                    variant="contained" 
+                    size="large" 
+                    endIcon={<ArrowForward />}
+                    onClick={handleNext}
+                    disabled={!aluminumProductType}
+                  >
+                    Next
+                  </Button>
+                </Box>
+              </Grid>
+            </Grid>
+          </>
+        )}
+
+        {step === 2 && category !== 'Aluminium' && (
           <>
             <Typography variant="h5" component="h2" gutterBottom sx={{ fontWeight: 600, mb: 3 }}>
               Product: {productName}
             </Typography>
             <Typography variant="body1" color="text.secondary" sx={{ mb: 3 }}>
               Category: {category}
+              {category === 'Aluminium' && aluminumProductType && (
+                <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+                  Product Type: {aluminumProductType === 'unwrought' ? 'Unwrought aluminium (Blok A)' : 'Aluminium products (Blok B)'}
+                </Typography>
+              )}
+            </Typography>
+            <Grid container spacing={3}>
+              <Grid size={12}>
+                <Typography variant="body1" color="text.secondary">
+                  Calculation form for {category} will be displayed here.
+                </Typography>
+              </Grid>
+              <Grid size={12}>
+                <Box display="flex" justifyContent="space-between" sx={{ mt: 2 }}>
+                  <Button 
+                    variant="outlined" 
+                    size="large" 
+                    startIcon={<ArrowBack />}
+                    onClick={handleBack}
+                  >
+                    Back
+                  </Button>
+                  <Button 
+                    variant="contained" 
+                    size="large" 
+                    endIcon={<ArrowForward />}
+                    onClick={handleNext}
+                  >
+                    Next
+                  </Button>
+                </Box>
+              </Grid>
+            </Grid>
+          </>
+        )}
+
+        {step === 3 && (
+          <>
+            <Typography variant="h5" component="h2" gutterBottom sx={{ fontWeight: 600, mb: 3 }}>
+              Product: {productName}
+            </Typography>
+            <Typography variant="body1" color="text.secondary" sx={{ mb: 3 }}>
+              Category: {category}
+              {category === 'Aluminium' && aluminumProductType && (
+                <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+                  Product Type: {aluminumProductType === 'unwrought' ? 'Unwrought aluminium (Blok A)' : 'Aluminium products (Blok B)'}
+                </Typography>
+              )}
             </Typography>
             <Grid container spacing={3}>
               <Grid size={12}>
