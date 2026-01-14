@@ -30,6 +30,7 @@ const NewCalculation: React.FC = () => {
   const [step, setStep] = useState(1);
   const [aluminumProductType, setAluminumProductType] = useState('');
   const [productionProcess, setProductionProcess] = useState('');
+  const [dataQualityLevel, setDataQualityLevel] = useState('');
 
   // Helper function to convert category name to URL slug
   const categoryToSlug = (cat: string) => {
@@ -133,11 +134,11 @@ const NewCalculation: React.FC = () => {
           navigate(`/dashboard/new-calculation/${slug}/${productTypeSlug}`, { replace: true });
           setStep(3);
         } else {
-          // For al-products, go directly to step 4
+          // For al-products, go directly to step 5 (calculation form)
           const slug = categoryToSlug(category);
           const productTypeSlug = productTypeToSlug(aluminumProductType);
           navigate(`/dashboard/new-calculation/${slug}/${productTypeSlug}`, { replace: true });
-          setStep(4);
+          setStep(5);
         }
       } else {
         setStep(3);
@@ -155,13 +156,27 @@ const NewCalculation: React.FC = () => {
       const productTypeSlug = productTypeToSlug(aluminumProductType);
       const processSlug = processToSlug(productionProcess); // Use original value for URL
       navigate(`/dashboard/new-calculation/${slug}/${productTypeSlug}/${processSlug}`, { replace: true });
-      setStep(4);
+      setStep(4); // Go to data quality level question
+    } else if (step === 4) {
+      // Step 4 is the data quality level question for unwrought aluminium
+      if (category === 'Aluminium' && aluminumProductType === 'unwrought' && !dataQualityLevel) {
+        return; // Validation
+      }
+      setStep(5); // Go to calculation form (A3, A4, or A5 based on selection)
     }
   };
 
   const handleBack = () => {
-    if (step === 4) {
-      // Going back from step 4 to step 3
+    if (step === 5) {
+      // Going back from step 5 (calculation form) to step 4 (data quality question)
+      if (category === 'Aluminium' && aluminumProductType === 'unwrought') {
+        setDataQualityLevel('');
+        setStep(4);
+      } else {
+        setStep(4);
+      }
+    } else if (step === 4) {
+      // Going back from step 4 (data quality) to step 3 (production process)
       if (category === 'Aluminium' && aluminumProductType === 'unwrought') {
         // Go back to production process question (remove process from URL)
         const slug = categoryToSlug(category);
@@ -425,6 +440,68 @@ const NewCalculation: React.FC = () => {
           </>
         )}
 
+        {step === 4 && category === 'Aluminium' && aluminumProductType === 'unwrought' && (
+          <>
+            <Typography variant="h6" component="h3" gutterBottom sx={{ fontWeight: 600, mb: 2 }}>
+              Kakve podatke korisnik ima?
+            </Typography>
+            <Grid container spacing={3}>
+              <Grid size={12}>
+                <FormControl component="fieldset" fullWidth>
+                  <FormLabel component="legend" sx={{ mb: 2, fontWeight: 500 }}>
+                    Odaberite jednu opciju:
+                  </FormLabel>
+                  <RadioGroup
+                    value={dataQualityLevel}
+                    onChange={(e) => {
+                      setDataQualityLevel(e.target.value);
+                    }}
+                  >
+                    <FormControlLabel
+                      value="real-data"
+                      control={<Radio />}
+                      label="Imam stvarne podatke o gorivima, anoda, električnoj energiji itd."
+                      sx={{ mb: 2 }}
+                    />
+                    <FormControlLabel
+                      value="calculated-emissions"
+                      control={<Radio />}
+                      label="Nemam detalje, ali imam već izračunate emisije (npr. iz lokalnog ETS-a ili interne MRV šeme)"
+                      sx={{ mb: 2 }}
+                    />
+                    <FormControlLabel
+                      value="default-values"
+                      control={<Radio />}
+                      label="Nemam ništa – trebam koristiti default vrijednosti"
+                    />
+                  </RadioGroup>
+                </FormControl>
+              </Grid>
+              <Grid size={12}>
+                <Box display="flex" justifyContent="space-between" sx={{ mt: 2 }}>
+                  <Button 
+                    variant="outlined" 
+                    size="large" 
+                    startIcon={<ArrowBack />}
+                    onClick={handleBack}
+                  >
+                    Back
+                  </Button>
+                  <Button 
+                    variant="contained" 
+                    size="large" 
+                    endIcon={<ArrowForward />}
+                    onClick={handleNext}
+                    disabled={!dataQualityLevel}
+                  >
+                    Next
+                  </Button>
+                </Box>
+              </Grid>
+            </Grid>
+          </>
+        )}
+
         {step === 3 && !(category === 'Aluminium' && aluminumProductType === 'unwrought') && (
           <>
             <Typography variant="h5" component="h2" gutterBottom sx={{ fontWeight: 600, mb: 3 }}>
@@ -468,7 +545,7 @@ const NewCalculation: React.FC = () => {
           </>
         )}
 
-        {step === 4 && (
+        {step === 5 && (
           <>
             <Typography variant="h5" component="h2" gutterBottom sx={{ fontWeight: 600, mb: 3 }}>
               Product: {productName}
@@ -484,6 +561,16 @@ const NewCalculation: React.FC = () => {
                         if (productionProcess === 'primary') return 'Primarni aluminij';
                         if (productionProcess === 'secondary') return 'Sekundarni aluminij';
                         return 'Primarni aluminij (Ne znam / miješano)';
+                      })()}
+                    </Typography>
+                  )}
+                  {aluminumProductType === 'unwrought' && dataQualityLevel && (
+                    <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+                      Data Quality: {(() => {
+                        if (dataQualityLevel === 'real-data') return 'A3 - Detaljni unos aktivnosti';
+                        if (dataQualityLevel === 'calculated-emissions') return 'A4 - Unos već izračunatih emisija';
+                        if (dataQualityLevel === 'default-values') return 'A5 - Default vrijednosti';
+                        return '';
                       })()}
                     </Typography>
                   )}
