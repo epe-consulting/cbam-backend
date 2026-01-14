@@ -331,13 +331,10 @@ const NewCalculation: React.FC = () => {
         {step === 3 && category === 'Aluminium' && aluminumProductType === 'unwrought' && (
           <>
             <Typography variant="h5" component="h2" gutterBottom sx={{ fontWeight: 600, mb: 3 }}>
-              A. UNWROUGHT ALUMINIUM (jednostavan proizvod)
+              UNWROUGHT ALUMINIUM (jednostavan proizvod)
             </Typography>
             <Typography variant="h6" component="h3" gutterBottom sx={{ fontWeight: 600, mb: 2 }}>
-              A1 – Tip proizvodnog procesa
-            </Typography>
-            <Typography variant="h6" component="h3" gutterBottom sx={{ fontWeight: 600, mb: 2 }}>
-              P2 – Kako je proizveden taj unwrought aluminij (većina emisija se tu dešava)?
+              Kako je proizveden taj unwrought aluminij (većina emisija se tu dešava)?
             </Typography>
             <Grid container spacing={3}>
               <Grid size={12}>
