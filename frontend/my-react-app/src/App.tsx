@@ -893,6 +893,7 @@ const App: React.FC = () => {
         <Route path="new-calculation" element={<NewCalculation />} />
         <Route path="new-calculation/:categoryParam" element={<NewCalculation />} />
         <Route path="new-calculation/:categoryParam/:productTypeParam" element={<NewCalculation />} />
+        <Route path="new-calculation/:categoryParam/:productTypeParam/:processParam" element={<NewCalculation />} />
       </Route>
     </Routes>
   );

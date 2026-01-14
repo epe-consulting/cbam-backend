@@ -24,11 +24,12 @@ import {
 
 const NewCalculation: React.FC = () => {
   const navigate = useNavigate();
-  const { categoryParam, productTypeParam } = useParams<{ categoryParam?: string; productTypeParam?: string }>();
+  const { categoryParam, productTypeParam, processParam } = useParams<{ categoryParam?: string; productTypeParam?: string; processParam?: string }>();
   const [category, setCategory] = useState('');
   const [productName, setProductName] = useState('');
   const [step, setStep] = useState(1);
   const [aluminumProductType, setAluminumProductType] = useState('');
+  const [productionProcess, setProductionProcess] = useState('');
 
   // Helper function to convert category name to URL slug
   const categoryToSlug = (cat: string) => {
@@ -40,6 +41,38 @@ const NewCalculation: React.FC = () => {
     return slug.split('-').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
   };
 
+  // Helper function to convert product type to URL slug
+  const productTypeToSlug = (productType: string) => {
+    if (productType === 'products') {
+      return 'al-products';
+    }
+    return productType; // 'unwrought' stays as is
+  };
+
+  // Helper function to convert URL slug to product type
+  const slugToProductType = (slug: string) => {
+    if (slug === 'al-products') {
+      return 'products';
+    }
+    return slug; // 'unwrought' stays as is
+  };
+
+  // Helper function to convert production process to URL slug
+  const processToSlug = (process: string) => {
+    if (process === 'primary') return 'primary';
+    if (process === 'secondary') return 'secundary';
+    if (process === 'unknown') return 'dkn';
+    return process;
+  };
+
+  // Helper function to convert URL slug to production process
+  const slugToProcess = (slug: string) => {
+    if (slug === 'primary') return 'primary';
+    if (slug === 'secundary') return 'secondary';
+    if (slug === 'dkn') return 'unknown';
+    return slug;
+  };
+
   // Initialize from URL params on mount
   useEffect(() => {
     if (categoryParam && !category) {
@@ -49,11 +82,19 @@ const NewCalculation: React.FC = () => {
         setStep(2);
       }
     }
-    if (productTypeParam && !aluminumProductType && (productTypeParam === 'unwrought' || productTypeParam === 'products')) {
-      setAluminumProductType(productTypeParam);
-      setStep(3);
+    if (productTypeParam && !aluminumProductType && (productTypeParam === 'unwrought' || productTypeParam === 'al-products')) {
+      setAluminumProductType(slugToProductType(productTypeParam));
+      if (productTypeParam === 'unwrought') {
+        setStep(3);
+      } else {
+        setStep(4);
+      }
     }
-  }, [categoryParam, productTypeParam]);
+    if (processParam && !productionProcess && (processParam === 'primary' || processParam === 'secundary' || processParam === 'dkn')) {
+      setProductionProcess(slugToProcess(processParam));
+      setStep(4);
+    }
+  }, [categoryParam, productTypeParam, processParam]);
 
 
   const categories = [
@@ -84,18 +125,58 @@ const NewCalculation: React.FC = () => {
         return;
       }
       if (category === 'Aluminium' && aluminumProductType) {
-        const slug = categoryToSlug(category);
-        // Navigate first, then update step
-        navigate(`/dashboard/new-calculation/${slug}/${aluminumProductType}`, { replace: true });
-        setStep(3);
+        // If unwrought, go to production process question (step 3)
+        // If products, go to calculation form (step 4)
+        if (aluminumProductType === 'unwrought') {
+          const slug = categoryToSlug(category);
+          const productTypeSlug = productTypeToSlug(aluminumProductType);
+          navigate(`/dashboard/new-calculation/${slug}/${productTypeSlug}`, { replace: true });
+          setStep(3);
+        } else {
+          // For al-products, go directly to step 4
+          const slug = categoryToSlug(category);
+          const productTypeSlug = productTypeToSlug(aluminumProductType);
+          navigate(`/dashboard/new-calculation/${slug}/${productTypeSlug}`, { replace: true });
+          setStep(4);
+        }
       } else {
         setStep(3);
       }
+    } else if (step === 3) {
+      // Step 3 is the production process question for unwrought aluminium
+      if (category === 'Aluminium' && aluminumProductType === 'unwrought' && !productionProcess) {
+        return; // Validation
+      }
+      // If "Ne znam / miješano" is selected, treat it as "primarni" internally but keep 'unknown' for URL
+      const finalProcess = productionProcess === 'unknown' ? 'primary' : productionProcess;
+      setProductionProcess(finalProcess);
+      // Navigate with production process in URL
+      const slug = categoryToSlug(category);
+      const productTypeSlug = productTypeToSlug(aluminumProductType);
+      const processSlug = processToSlug(productionProcess); // Use original value for URL
+      navigate(`/dashboard/new-calculation/${slug}/${productTypeSlug}/${processSlug}`, { replace: true });
+      setStep(4);
     }
   };
 
   const handleBack = () => {
-    if (step === 3) {
+    if (step === 4) {
+      // Going back from step 4 to step 3
+      if (category === 'Aluminium' && aluminumProductType === 'unwrought') {
+        // Go back to production process question (remove process from URL)
+        const slug = categoryToSlug(category);
+        const productTypeSlug = productTypeToSlug(aluminumProductType);
+        navigate(`/dashboard/new-calculation/${slug}/${productTypeSlug}`, { replace: true });
+        setProductionProcess('');
+        setStep(3);
+      } else {
+        // For other cases, go back to step 2
+        const slug = categoryToSlug(category);
+        const productTypeSlug = productTypeToSlug(aluminumProductType);
+        navigate(`/dashboard/new-calculation/${slug}/${productTypeSlug}`, { replace: true });
+        setStep(2);
+      }
+    } else if (step === 3) {
       // Going back from step 3 to step 2
       if (category === 'Aluminium' && aluminumProductType) {
         // Go back to category URL (remove product type)
@@ -248,6 +329,109 @@ const NewCalculation: React.FC = () => {
             </Typography>
             <Typography variant="body1" color="text.secondary" sx={{ mb: 3 }}>
               Category: {category}
+            </Typography>
+            <Grid container spacing={3}>
+              <Grid size={12}>
+                <Typography variant="body1" color="text.secondary">
+                  Calculation form for {category} will be displayed here.
+                </Typography>
+              </Grid>
+              <Grid size={12}>
+                <Box display="flex" justifyContent="space-between" sx={{ mt: 2 }}>
+                  <Button 
+                    variant="outlined" 
+                    size="large" 
+                    startIcon={<ArrowBack />}
+                    onClick={handleBack}
+                  >
+                    Back
+                  </Button>
+                  <Button 
+                    variant="contained" 
+                    size="large" 
+                    endIcon={<ArrowForward />}
+                    onClick={handleNext}
+                  >
+                    Next
+                  </Button>
+                </Box>
+              </Grid>
+            </Grid>
+          </>
+        )}
+
+        {step === 3 && category === 'Aluminium' && aluminumProductType === 'unwrought' && (
+          <>
+            <Typography variant="h5" component="h2" gutterBottom sx={{ fontWeight: 600, mb: 3 }}>
+              UNWROUGHT ALUMINIUM (jednostavan proizvod)
+            </Typography>
+            <Typography variant="h6" component="h3" gutterBottom sx={{ fontWeight: 600, mb: 2 }}>
+              Kako je proizveden taj unwrought aluminij (većina emisija se tu dešava)?
+            </Typography>
+            <Grid container spacing={3}>
+              <Grid size={12}>
+                <FormControl component="fieldset" fullWidth>
+                  <FormLabel component="legend" sx={{ mb: 2, fontWeight: 500 }}>
+                    Odaberite jednu opciju:
+                  </FormLabel>
+                  <RadioGroup
+                    value={productionProcess}
+                    onChange={(e) => {
+                      setProductionProcess(e.target.value);
+                    }}
+                  >
+                    <FormControlLabel
+                      value="primary"
+                      control={<Radio />}
+                      label="Primarni aluminij (elektroliza alumine)"
+                      sx={{ mb: 2 }}
+                    />
+                    <FormControlLabel
+                      value="secondary"
+                      control={<Radio />}
+                      label="Sekundarni aluminij (topenje/reciklaža otpada/scrap)"
+                      sx={{ mb: 2 }}
+                    />
+                    <FormControlLabel
+                      value="unknown"
+                      control={<Radio />}
+                      label="Ne znam / miješano"
+                    />
+                  </RadioGroup>
+                </FormControl>
+              </Grid>
+              <Grid size={12}>
+                <Box display="flex" justifyContent="space-between" sx={{ mt: 2 }}>
+                  <Button 
+                    variant="outlined" 
+                    size="large" 
+                    startIcon={<ArrowBack />}
+                    onClick={handleBack}
+                  >
+                    Back
+                  </Button>
+                  <Button 
+                    variant="contained" 
+                    size="large" 
+                    endIcon={<ArrowForward />}
+                    onClick={handleNext}
+                    disabled={!productionProcess}
+                  >
+                    Next
+                  </Button>
+                </Box>
+              </Grid>
+            </Grid>
+          </>
+        )}
+
+        {step === 3 && !(category === 'Aluminium' && aluminumProductType === 'unwrought') && (
+          <>
+            <Typography variant="h5" component="h2" gutterBottom sx={{ fontWeight: 600, mb: 3 }}>
+              Product: {productName}
+            </Typography>
+            <Typography variant="body1" color="text.secondary" sx={{ mb: 3 }}>
+              Category: {category}
               {category === 'Aluminium' && aluminumProductType && (
                 <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
                   Product Type: {aluminumProductType === 'unwrought' ? 'Unwrought aluminium (Blok A)' : 'Aluminium products (Blok B)'}
@@ -284,7 +468,7 @@ const NewCalculation: React.FC = () => {
           </>
         )}
 
-        {step === 3 && (
+        {step === 4 && (
           <>
             <Typography variant="h5" component="h2" gutterBottom sx={{ fontWeight: 600, mb: 3 }}>
               Product: {productName}
@@ -294,6 +478,15 @@ const NewCalculation: React.FC = () => {
               {category === 'Aluminium' && aluminumProductType && (
                 <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
                   Product Type: {aluminumProductType === 'unwrought' ? 'Unwrought aluminium (Blok A)' : 'Aluminium products (Blok B)'}
+                  {aluminumProductType === 'unwrought' && productionProcess && (
+                    <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+                      Production Process: {(() => {
+                        if (productionProcess === 'primary') return 'Primarni aluminij';
+                        if (productionProcess === 'secondary') return 'Sekundarni aluminij';
+                        return 'Primarni aluminij (Ne znam / miješano)';
+                      })()}
+                    </Typography>
+                  )}
                 </Typography>
               )}
             </Typography>
