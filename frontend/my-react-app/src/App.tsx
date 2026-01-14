@@ -891,6 +891,8 @@ const App: React.FC = () => {
         element={<Dashboard onLogout={handleLogout} />}
       >
         <Route path="new-calculation" element={<NewCalculation />} />
+        <Route path="new-calculation/:categoryParam" element={<NewCalculation />} />
+        <Route path="new-calculation/:categoryParam/:productTypeParam" element={<NewCalculation />} />
       </Route>
     </Routes>
   );
