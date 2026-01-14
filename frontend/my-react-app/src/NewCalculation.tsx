@@ -24,7 +24,7 @@ import {
 
 const NewCalculation: React.FC = () => {
   const navigate = useNavigate();
-  const { categoryParam, productTypeParam } = useParams<{ categoryParam?: string; productTypeParam?: string }>();
+  const { categoryParam, productTypeParam, processParam } = useParams<{ categoryParam?: string; productTypeParam?: string; processParam?: string }>();
   const [category, setCategory] = useState('');
   const [productName, setProductName] = useState('');
   const [step, setStep] = useState(1);
@@ -57,6 +57,22 @@ const NewCalculation: React.FC = () => {
     return slug; // 'unwrought' stays as is
   };
 
+  // Helper function to convert production process to URL slug
+  const processToSlug = (process: string) => {
+    if (process === 'primary') return 'primary';
+    if (process === 'secondary') return 'secundary';
+    if (process === 'unknown') return 'dkn';
+    return process;
+  };
+
+  // Helper function to convert URL slug to production process
+  const slugToProcess = (slug: string) => {
+    if (slug === 'primary') return 'primary';
+    if (slug === 'secundary') return 'secondary';
+    if (slug === 'dkn') return 'unknown';
+    return slug;
+  };
+
   // Initialize from URL params on mount
   useEffect(() => {
     if (categoryParam && !category) {
@@ -68,9 +84,17 @@ const NewCalculation: React.FC = () => {
     }
     if (productTypeParam && !aluminumProductType && (productTypeParam === 'unwrought' || productTypeParam === 'al-products')) {
       setAluminumProductType(slugToProductType(productTypeParam));
-      setStep(3);
+      if (productTypeParam === 'unwrought') {
+        setStep(3);
+      } else {
+        setStep(4);
+      }
     }
-  }, [categoryParam, productTypeParam]);
+    if (processParam && !productionProcess && (processParam === 'primary' || processParam === 'secundary' || processParam === 'dkn')) {
+      setProductionProcess(slugToProcess(processParam));
+      setStep(4);
+    }
+  }, [categoryParam, productTypeParam, processParam]);
 
 
   const categories = [
@@ -123,9 +147,14 @@ const NewCalculation: React.FC = () => {
       if (category === 'Aluminium' && aluminumProductType === 'unwrought' && !productionProcess) {
         return; // Validation
       }
-      // If "Ne znam / miješano" is selected, treat it as "primarni"
+      // If "Ne znam / miješano" is selected, treat it as "primarni" internally but keep 'unknown' for URL
       const finalProcess = productionProcess === 'unknown' ? 'primary' : productionProcess;
       setProductionProcess(finalProcess);
+      // Navigate with production process in URL
+      const slug = categoryToSlug(category);
+      const productTypeSlug = productTypeToSlug(aluminumProductType);
+      const processSlug = processToSlug(productionProcess); // Use original value for URL
+      navigate(`/dashboard/new-calculation/${slug}/${productTypeSlug}/${processSlug}`, { replace: true });
       setStep(4);
     }
   };
@@ -134,7 +163,10 @@ const NewCalculation: React.FC = () => {
     if (step === 4) {
       // Going back from step 4 to step 3
       if (category === 'Aluminium' && aluminumProductType === 'unwrought') {
-        // Go back to production process question
+        // Go back to production process question (remove process from URL)
+        const slug = categoryToSlug(category);
+        const productTypeSlug = productTypeToSlug(aluminumProductType);
+        navigate(`/dashboard/new-calculation/${slug}/${productTypeSlug}`, { replace: true });
         setProductionProcess('');
         setStep(3);
       } else {
