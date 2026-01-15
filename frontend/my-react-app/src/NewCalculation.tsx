@@ -24,7 +24,7 @@ import {
 
 const NewCalculation: React.FC = () => {
   const navigate = useNavigate();
-  const { categoryParam, productTypeParam, processParam } = useParams<{ categoryParam?: string; productTypeParam?: string; processParam?: string }>();
+  const { categoryParam, productTypeParam, processParam, dataLevelParam } = useParams<{ categoryParam?: string; productTypeParam?: string; processParam?: string; dataLevelParam?: string }>();
   const [category, setCategory] = useState('');
   const [productName, setProductName] = useState('');
   const [step, setStep] = useState(1);
@@ -101,6 +101,26 @@ const NewCalculation: React.FC = () => {
     }
   };
 
+  // Helper function to convert data quality level to URL slug
+  const dataLevelToSlug = (level: string) => {
+    switch (level) {
+      case 'real-data': return 'fuels';
+      case 'calculated-emissions': return 'emissions';
+      case 'default-values': return 'nothing';
+      default: return level;
+    }
+  };
+
+  // Helper function to convert URL slug to data quality level
+  const slugToDataLevel = (slug: string) => {
+    switch (slug) {
+      case 'fuels': return 'real-data';
+      case 'emissions': return 'calculated-emissions';
+      case 'nothing': return 'default-values';
+      default: return slug;
+    }
+  };
+
   // Initialize from URL params on mount
   useEffect(() => {
     if (categoryParam && !category) {
@@ -128,7 +148,15 @@ const NewCalculation: React.FC = () => {
         }
       }
     }
-  }, [categoryParam, productTypeParam, processParam]);
+    if (dataLevelParam && productTypeParam === 'unwrought') {
+      // Check if it's a valid data level slug
+      const validDataLevels = ['fuels', 'emissions', 'nothing'];
+      if (validDataLevels.includes(dataLevelParam) && !dataQualityLevel) {
+        setDataQualityLevel(slugToDataLevel(dataLevelParam));
+        setStep(5);
+      }
+    }
+  }, [categoryParam, productTypeParam, processParam, dataLevelParam]);
 
 
   const categories = [
@@ -198,8 +226,16 @@ const NewCalculation: React.FC = () => {
     } else if (step === 4) {
       // Step 4 is the data quality level question for unwrought aluminium
       // Or continuation for products
-      if (category === 'Aluminium' && aluminumProductType === 'unwrought' && !dataQualityLevel) {
-        return; // Validation
+      if (category === 'Aluminium' && aluminumProductType === 'unwrought') {
+        if (!dataQualityLevel) {
+          return; // Validation
+        }
+        // Navigate with data level in URL
+        const slug = categoryToSlug(category);
+        const productTypeSlug = productTypeToSlug(aluminumProductType);
+        const processSlug = processToSlug(productionProcess);
+        const dataLevelSlug = dataLevelToSlug(dataQualityLevel);
+        navigate(`/dashboard/new-calculation/${slug}/${productTypeSlug}/${processSlug}/${dataLevelSlug}`, { replace: true });
       }
       setStep(5); // Go to calculation form (A3, A4, or A5 based on selection)
     }
@@ -209,6 +245,11 @@ const NewCalculation: React.FC = () => {
     if (step === 5) {
       // Going back from step 5 (calculation form) to step 4 (data quality question)
       if (category === 'Aluminium' && aluminumProductType === 'unwrought') {
+        // Remove data level from URL
+        const slug = categoryToSlug(category);
+        const productTypeSlug = productTypeToSlug(aluminumProductType);
+        const processSlug = processToSlug(productionProcess);
+        navigate(`/dashboard/new-calculation/${slug}/${productTypeSlug}/${processSlug}`, { replace: true });
         setDataQualityLevel('');
         setStep(4);
       } else {
