@@ -22,6 +22,47 @@ import {
   ArrowForward,
 } from '@mui/icons-material';
 
+// Fuel data with units and emission factors
+const fuelData = [
+  { name: 'Natural gas', unit: 'm³', emissionFactor: 2.06672 },
+  { name: 'Natural gas (100% mineral blend)', unit: 'm³', emissionFactor: 2.08906 },
+  { name: 'Butane', unit: 'tonnes', emissionFactor: 3033.38067 },
+  { name: 'CNG', unit: 'tonnes', emissionFactor: 2575.46441 },
+  { name: 'LNG', unit: 'tonnes', emissionFactor: 2603.30441 },
+  { name: 'LPG', unit: 'tonnes', emissionFactor: 2939.36095 },
+  { name: 'Other petroleum gas', unit: 'tonnes', emissionFactor: 2578.24647 },
+  { name: 'Propane', unit: 'tonnes', emissionFactor: 2997.63233 },
+  { name: 'Diesel (100% mineral diesel)', unit: 'litres', emissionFactor: 2.66155 },
+  { name: 'Diesel (average biofuel blend)', unit: 'litres', emissionFactor: 2.57082 },
+  { name: 'Gas oil', unit: 'litres', emissionFactor: 2.75541 },
+  { name: 'Fuel oil', unit: 'litres', emissionFactor: 3.17492 },
+  { name: 'Marine gas oil', unit: 'litres', emissionFactor: 2.77139 },
+  { name: 'Marine fuel oil', unit: 'litres', emissionFactor: 3.10202 },
+  { name: 'Burning oil', unit: 'litres', emissionFactor: 2.54016 },
+  { name: 'Naphtha (uslovno)', unit: 'litres', emissionFactor: 2.11894 },
+  { name: 'Waste oils (ako se sagorijevaju)', unit: 'litres', emissionFactor: 2.74924 },
+  { name: 'Coal (industrial)', unit: 'tonnes', emissionFactor: 2395.28994 },
+  { name: 'Coal (electricity generation)', unit: 'tonnes', emissionFactor: 2225.22448 },
+  { name: 'Coal (domestic)', unit: 'tonnes', emissionFactor: 2904.95234 },
+  { name: 'Coking coal', unit: 'tonnes', emissionFactor: 3164.65002 },
+  { name: 'Petroleum coke', unit: 'tonnes', emissionFactor: 3386.57168 },
+  { name: 'Coal (electricity generation – home produced)', unit: 'tonnes', emissionFactor: 2221.7467 },
+  { name: 'Bioethanol', unit: 'litres', emissionFactor: 0.00901 },
+  { name: 'Biodiesel ME', unit: 'litres', emissionFactor: 0.16751 },
+  { name: 'Biodiesel ME (from used cooking oil)', unit: 'litres', emissionFactor: 0.16751 },
+  { name: 'Biodiesel ME (from tallow)', unit: 'litres', emissionFactor: 0.16751 },
+  { name: 'Biodiesel HVO', unit: 'litres', emissionFactor: 0.03558 },
+  { name: 'Biopropane', unit: 'litres', emissionFactor: 0.00213 },
+  { name: 'Methanol (bio)', unit: 'litres', emissionFactor: 0.00669 },
+  { name: 'Avtur (renewable)', unit: 'litres', emissionFactor: 0.02531 },
+  { name: 'Wood logs', unit: 'tonnes', emissionFactor: 46.98508 },
+  { name: 'Wood chips', unit: 'tonnes', emissionFactor: 43.43964 },
+  { name: 'Wood pellets', unit: 'tonnes', emissionFactor: 55.19389 },
+  { name: 'Grass / straw', unit: 'tonnes', emissionFactor: 47.35709 },
+  { name: 'Biogas', unit: 'tonnes', emissionFactor: 1.24314 },
+  { name: 'Landfill gas', unit: 'tonnes', emissionFactor: 0.69696 },
+];
+
 const NewCalculation: React.FC = () => {
   const navigate = useNavigate();
   const { categoryParam, productTypeParam, processParam, dataLevelParam } = useParams<{ categoryParam?: string; productTypeParam?: string; processParam?: string; dataLevelParam?: string }>();
@@ -32,6 +73,29 @@ const NewCalculation: React.FC = () => {
   const [aluminumProductSubtype, setAluminumProductSubtype] = useState('');
   const [productionProcess, setProductionProcess] = useState('');
   const [dataQualityLevel, setDataQualityLevel] = useState('');
+  
+  // Fuel input state
+  const [selectedFuel, setSelectedFuel] = useState('');
+  const [selectedUnit, setSelectedUnit] = useState('');
+  const [fuelAmount, setFuelAmount] = useState<string>('');
+
+  // Get the selected fuel's unit
+  const getSelectedFuelUnit = () => {
+    const fuel = fuelData.find(f => f.name === selectedFuel);
+    return fuel ? fuel.unit : '';
+  };
+
+  // Get the selected fuel's emission factor
+  const getSelectedFuelEmissionFactor = () => {
+    const fuel = fuelData.find(f => f.name === selectedFuel);
+    return fuel ? fuel.emissionFactor : 0;
+  };
+
+  // Handle fuel selection change - reset unit when fuel changes
+  const handleFuelChange = (fuelName: string) => {
+    setSelectedFuel(fuelName);
+    setSelectedUnit(''); // Reset unit selection when fuel changes
+  };
 
   // Helper function to convert category name to URL slug
   const categoryToSlug = (cat: string) => {
@@ -763,59 +827,85 @@ const NewCalculation: React.FC = () => {
 
         {step === 5 && (
           <>
-            <Typography variant="h5" component="h2" gutterBottom sx={{ fontWeight: 600, mb: 3 }}>
-              Product: {productName}
-            </Typography>
-            <Typography variant="body1" color="text.secondary" sx={{ mb: 3 }}>
-              Category: {category}
-              {category === 'Aluminium' && aluminumProductType && (
-                <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-                  Product Type: {aluminumProductType === 'unwrought' ? 'Unwrought aluminium (Blok A)' : 'Aluminium products (Blok B)'}
-                  {aluminumProductType === 'unwrought' && productionProcess && (
-                    <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-                      Production Process: {(() => {
-                        if (productionProcess === 'primary') return 'Primarni aluminij';
-                        if (productionProcess === 'secondary') return 'Sekundarni aluminij';
-                        return 'Primarni aluminij (Ne znam / miješano)';
-                      })()}
-                    </Typography>
-                  )}
-                  {aluminumProductType === 'unwrought' && dataQualityLevel && (
-                    <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-                      Data Quality: {(() => {
-                        if (dataQualityLevel === 'real-data') return 'A3 - Detaljni unos aktivnosti';
-                        if (dataQualityLevel === 'calculated-emissions') return 'A4 - Unos već izračunatih emisija';
-                        if (dataQualityLevel === 'default-values') return 'A5 - Default vrijednosti';
-                        return '';
-                      })()}
-                    </Typography>
-                  )}
-                  {aluminumProductType === 'products' && aluminumProductSubtype && (
-                    <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-                      Product Subtype: {(() => {
-                        switch (aluminumProductSubtype) {
-                          case 'wire': return 'Žica (7605)';
-                          case 'sheets': return 'Limovi (7606)';
-                          case 'foils': return 'Folije (7607)';
-                          case 'profiles': return 'Profili / šine / konstrukcije (7610…)';
-                          case 'tubes': return 'Cijevi / fitinzi (7608, 7609)';
-                          case 'other': return 'Drugi aluminijski artikli (7616)';
-                          default: return '';
-                        }
-                      })()}
-                    </Typography>
-                  )}
+            {/* Fuel Input Form - shown when dataQualityLevel is 'real-data' (fuels route) */}
+            {category === 'Aluminium' && aluminumProductType === 'unwrought' && dataQualityLevel === 'real-data' && (
+              <>
+                <Typography variant="h6" component="h3" gutterBottom sx={{ fontWeight: 600, mb: 3, mt: 2 }}>
+                  Unos podataka o gorivima
                 </Typography>
-              )}
-            </Typography>
+                <Grid container spacing={3}>
+                  <Grid size={{ xs: 12, md: 5 }}>
+                    <FormControl fullWidth>
+                      <InputLabel>Vrsta goriva</InputLabel>
+                      <Select
+                        value={selectedFuel}
+                        label="Vrsta goriva"
+                        onChange={(e) => handleFuelChange(e.target.value)}
+                      >
+                        {fuelData.map((fuel) => (
+                          <MenuItem key={fuel.name} value={fuel.name}>
+                            {fuel.name}
+                          </MenuItem>
+                        ))}
+                      </Select>
+                    </FormControl>
+                  </Grid>
+                  <Grid size={{ xs: 12, md: 4 }}>
+                    <TextField
+                      fullWidth
+                      label="Količina"
+                      type="number"
+                      value={fuelAmount}
+                      onChange={(e) => setFuelAmount(e.target.value)}
+                      slotProps={{ htmlInput: { min: 0, step: 'any' } }}
+                    />
+                  </Grid>
+                  <Grid size={{ xs: 12, md: 3 }}>
+                    <FormControl fullWidth disabled={!selectedFuel}>
+                      <InputLabel>Jedinica</InputLabel>
+                      <Select
+                        value={selectedUnit}
+                        label="Jedinica"
+                        onChange={(e) => setSelectedUnit(e.target.value)}
+                      >
+                        {selectedFuel && (
+                          <MenuItem value={getSelectedFuelUnit()}>
+                            {getSelectedFuelUnit()}
+                          </MenuItem>
+                        )}
+                      </Select>
+                    </FormControl>
+                  </Grid>
+                  {selectedFuel && selectedUnit && fuelAmount && (
+                    <Grid size={12}>
+                      <Paper elevation={1} sx={{ p: 2, mt: 1, backgroundColor: 'primary.50', border: '1px solid', borderColor: 'primary.200' }}>
+                        <Typography variant="body2" color="text.secondary">
+                          <strong>Emisijski faktor:</strong> {getSelectedFuelEmissionFactor()} kg CO₂e / {selectedUnit}
+                        </Typography>
+                        <Typography variant="body1" sx={{ mt: 1, fontWeight: 600 }}>
+                          <strong>Izračunate emisije:</strong> {(Number.parseFloat(fuelAmount) * getSelectedFuelEmissionFactor()).toFixed(2)} kg CO₂e
+                        </Typography>
+                      </Paper>
+                    </Grid>
+                  )}
+                </Grid>
+              </>
+            )}
+
+            {/* Default content for other cases */}
+            {!(category === 'Aluminium' && aluminumProductType === 'unwrought' && dataQualityLevel === 'real-data') && (
+              <Grid container spacing={3}>
+                <Grid size={12}>
+                  <Typography variant="body1" color="text.secondary">
+                    Calculation form for {category} will be displayed here.
+                  </Typography>
+                </Grid>
+              </Grid>
+            )}
+
             <Grid container spacing={3}>
               <Grid size={12}>
-                <Typography variant="body1" color="text.secondary">
-                  Calculation form for {category} will be displayed here.
-                </Typography>
-              </Grid>
-              <Grid size={12}>
-                <Box display="flex" justifyContent="space-between" sx={{ mt: 2 }}>
+                <Box display="flex" justifyContent="space-between" sx={{ mt: 3 }}>
                   <Button 
                     variant="outlined" 
                     size="large" 
