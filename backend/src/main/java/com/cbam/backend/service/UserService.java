@@ -1,7 +1,7 @@
 package com.cbam.backend.service;
 
-import com.cbam.backend.dto.CreateUserRequest;
-import com.cbam.backend.model.User;
+import web.dto.request.CreateUserRequest;
+import com.cbam.backend.persistence.entity.User;
 import com.cbam.backend.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;

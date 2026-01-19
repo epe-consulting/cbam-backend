@@ -1,7 +1,7 @@
 package com.cbam.backend.security;
 
-import com.cbam.backend.model.Admin;
-import com.cbam.backend.model.User;
+import com.cbam.backend.persistence.entity.Admin;
+import com.cbam.backend.persistence.entity.User;
 import com.cbam.backend.repository.AdminRepository;
 import com.cbam.backend.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;

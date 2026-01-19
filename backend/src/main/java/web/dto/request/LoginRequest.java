@@ -1,4 +1,4 @@
-package com.cbam.backend.dto;
+package web.dto.request;
 
 import jakarta.validation.constraints.NotBlank;
 import lombok.AllArgsConstructor;

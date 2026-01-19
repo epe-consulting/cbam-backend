@@ -1,6 +1,6 @@
 package com.cbam.backend.repository;
 
-import com.cbam.backend.model.User;
+import com.cbam.backend.persistence.entity.User;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 

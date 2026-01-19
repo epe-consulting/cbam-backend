@@ -1,8 +1,8 @@
 package com.cbam.backend.controller;
 
-import com.cbam.backend.dto.CreateAdminUserRequest;
-import com.cbam.backend.dto.LoginRequest;
-import com.cbam.backend.model.Admin;
+import web.dto.request.CreateAdminUserRequest;
+import web.dto.request.LoginRequest;
+import com.cbam.backend.persistence.entity.Admin;
 import com.cbam.backend.repository.AdminRepository;
 import com.cbam.backend.security.JwtTokenProvider;
 import com.cbam.backend.service.AdminService;

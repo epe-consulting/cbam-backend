@@ -1,7 +1,7 @@
 package com.cbam.backend.controller;
 
-import com.cbam.backend.dto.LoginRequest;
-import com.cbam.backend.model.User;
+import web.dto.request.LoginRequest;
+import com.cbam.backend.persistence.entity.User;
 import com.cbam.backend.repository.UserRepository;
 import com.cbam.backend.security.JwtTokenProvider;
 import jakarta.validation.Valid;

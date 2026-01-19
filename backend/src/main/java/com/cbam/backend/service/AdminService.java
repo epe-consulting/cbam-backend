@@ -1,7 +1,7 @@
 package com.cbam.backend.service;
 
-import com.cbam.backend.dto.CreateAdminUserRequest;
-import com.cbam.backend.model.Admin;
+import web.dto.request.CreateAdminUserRequest;
+import com.cbam.backend.persistence.entity.Admin;
 import com.cbam.backend.repository.AdminRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
