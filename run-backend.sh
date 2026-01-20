@@ -30,8 +30,8 @@ echo ""
 # Get the directory where the script is located
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 
-# Navigate to the backend directory
-BACKEND_PATH="$SCRIPT_DIR/backend"
+# Navigate to the backend directory (script is already in the backend root)
+BACKEND_PATH="$SCRIPT_DIR"
 cd "$BACKEND_PATH"
 
 if [ $? -ne 0 ]; then

@@ -18,8 +18,8 @@ echo ""
 # Get the directory where the script is located
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 
-# Navigate to the frontend directory
-FRONTEND_PATH="$SCRIPT_DIR/frontend/my-react-app"
+# Navigate to the frontend directory (sibling folder)
+FRONTEND_PATH="$SCRIPT_DIR/../cbam-frontend/my-react-app"
 cd "$FRONTEND_PATH"
 
 if [ $? -ne 0 ]; then
