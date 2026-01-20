@@ -28,7 +28,7 @@ Spring Boot backend for CBAM Compliance Application.
 
 ## API Endpoints
 
-The API will be available at: `http://localhost:8080/api`
+The API will be available at: `http://localhost:8080/`
 
 ## Project Structure
 
@@ -56,3 +56,10 @@ backend/
 - API documentation will be available (can add Swagger/OpenAPI later)
 - CORS is configured for `http://localhost:5173` (React frontend)
 
+To run Frontend: ./run-frontend.bat - FOR windows
+                 ./run-frontend.sh - FOR mac
+
+To run Backend: ./run-backend.bat - FOR windows
+                ./run-backend.sh - FOR mac
+
+application.properties is missing in backend/src/main/rescources - Download it from shared GoogleDrive and insert it
