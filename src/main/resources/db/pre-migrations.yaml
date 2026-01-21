@@ -1,0 +1,20 @@
+databaseChangeLog:
+  - changeSet:
+      id: pre-001-initial-migrations
+      author: cbam
+      changes:
+        - sqlFile:
+            path: /src/main/resources/db/changelog/pre/001-initial-migrations.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+#  - changeSet:
+#      id: pre-002-seed-content
+#      author: cbam
+#      changes:
+#        - sqlFile:
+#            path: /src/main/resources/db/changelog/pre/002-seed-content.sql
+#            relativeToChangelogFile: false
+#            splitStatements: true
+#            stripComments: false

@@ -1,0 +1,27 @@
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: cbam-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: cbam
+      MYSQL_USER: cbamUser
+      MYSQL_PASSWORD: cbamPass
+      MYSQL_ROOT_PASSWORD: root_pass
+      TZ: UTC
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_cbam_data:/var/lib/mysql
+    command: >
+      --character-set-server=utf8mb4
+      --collation-server=utf8mb4_0900_ai_ci
+      --sql-mode=STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-u", "root", "-proot_pass"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  mysql_cbam_data:

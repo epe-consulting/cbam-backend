@@ -1,0 +1,3 @@
+INSERT INTO admin (id, created_at, email, modified_at, password, username) VALUES
+        (1,'2026-01-12 22:31:26.236095','pekaric.edi1@gmail.com','2026-01-12 22:31:26.236108','$2a$10$94/Zkk76Xgr8zzgsfqolaOQeVbBex1yi9.aOdWIDXJm.rZmmqtmwe','eddie'),
+        (4,'2026-01-20 16:34:04.535069','hadzikicsenad@gmail.com','2026-01-20 16:34:04.535100','$2a$10$1jObcmQBFhe6v3eEAXhdaeLjYhy2gngonbTF5BnsCuxXgpETWf4wm','senad');

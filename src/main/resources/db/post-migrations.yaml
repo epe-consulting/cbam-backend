@@ -1,0 +1,20 @@
+databaseChangeLog:
+  - changeSet:
+      id: post-001-admin
+      author: cbam
+      changes:
+        - sqlFile:
+            path: /src/main/resources/db/changelog/post/content/001-admin.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: post-002-users
+      author: cbam
+      changes:
+        - sqlFile:
+            path: /src/main/resources/db/changelog/post/content/002-users.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
