@@ -4,7 +4,7 @@ services:
     container_name: cbam-mysql
     restart: unless-stopped
     environment:
-      MYSQL_DATABASE: cbam
+      MYSQL_DATABASE: railway
       MYSQL_USER: cbamUser
       MYSQL_PASSWORD: cbamPass
       MYSQL_ROOT_PASSWORD: root_pass
