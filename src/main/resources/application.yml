@@ -2,7 +2,7 @@ server:
   port: 8080
 
 jwt:
-  secret: dev-secret-change-me
+  secret: 'aEidtaevxHzs/1km0Wxh9XckYiBu/LfS7JsxpudRplI='
   expiration: 86400000
 
 spring:
