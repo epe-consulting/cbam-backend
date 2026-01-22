@@ -9,6 +9,7 @@ on:
 jobs:
   liquibase-pre-migrations:
     runs-on: ubuntu-latest
+    environment: production
 
     steps:
       - name: Checkout
