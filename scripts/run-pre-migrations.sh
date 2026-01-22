@@ -6,7 +6,7 @@ set -euo pipefail
 # ----------------------------
 DB_HOST="localhost"
 DB_PORT="3306"
-DB_NAME="cbam"
+DB_NAME="railway"
 DB_USER="cbamUser"
 DB_PASS="cbamPass"
 
