@@ -1,0 +1,43 @@
+name: pre-migrations
+
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches: [ "main"]
+
+jobs:
+  liquibase-pre-migrations:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+
+      - name: Run Liquibase pre-migrations
+        env:
+          CBAM_DB_HOST: ${{ secrets.CBAM_DB_HOST }}
+          CBAM_DB_PORT: ${{ secrets.CBAM_DB_PORT }}
+          CBAM_DB_USER: ${{ secrets.CBAM_DB_USER }}
+          CBAM_DB_PASS: ${{ secrets.CBAM_DB_PASS }}
+        run: |
+          chmod +x ./scripts/run-pre-migrations.sh
+
+          # Fail fast if any secret is missing (otherwise you'll waste time debugging nonsense)
+          : "${CBAM_DB_HOST:?Missing secret CBAM_DB_HOST}"
+          : "${CBAM_DB_PORT:?Missing secret CBAM_DB_PORT}"
+          : "${CBAM_DB_USER:?Missing secret CBAM_DB_USER}"
+          : "${CBAM_DB_PASS:?Missing secret CBAM_DB_PASS}"
+
+          ./scripts/run-pre-migrations.sh \
+            --db-host "$CBAM_DB_HOST" \
+            --db-port "$CBAM_DB_PORT" \
+            --db-user "$CBAM_DB_USER" \
+            --db-pass "$CBAM_DB_PASS"
