@@ -49,8 +49,8 @@
         </dependency>
 
         <dependency>
-            <groupId>com.mysql</groupId>
-            <artifactId>mysql-connector-j</artifactId>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
             <scope>runtime</scope>
         </dependency>
 
@@ -148,16 +148,16 @@
                     <url>${liquibase.url}</url>
                     <username>${liquibase.username}</username>
                     <password>${liquibase.password}</password>
-                    <driver>com.mysql.cj.jdbc.Driver</driver>
+                    <driver>org.postgresql.Driver</driver>
 
                     <!-- Optional but useful so you don't pass it every time -->
                     <!-- <changeLogFile>src/main/resources/db.changelog/premigrations.yaml</changeLogFile> -->
                 </configuration>
                 <dependencies>
                     <dependency>
-                        <groupId>com.mysql</groupId>
-                        <artifactId>mysql-connector-j</artifactId>
-                        <version>8.3.0</version>
+                        <groupId>org.postgresql</groupId>
+                        <artifactId>postgresql</artifactId>
+                        <version>42.7.1</version>
                     </dependency>
                 </dependencies>
             </plugin>

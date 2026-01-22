@@ -1,5 +1,5 @@
 CREATE TABLE emission_factors (
-                       id BIGINT NOT NULL AUTO_INCREMENT,
+                       id BIGSERIAL PRIMARY KEY,
                        sector VARCHAR(255) NOT NULL,
                        subsector VARCHAR(255) NULL,
                        subsubsector VARCHAR(255) NULL,
@@ -15,15 +15,14 @@ CREATE TABLE emission_factors (
                        pfcs DECIMAL(20, 8) NULL,
                        sf6 DECIMAL(20, 8) NULL,
                        nf3 DECIMAL(20, 8) NULL,
-                       descritpion VARCHAR(MAX) NULL,
+                       descritpion TEXT NULL,
                        year INT NULL,
                        location VARCHAR(255) NULL,
                        source_name VARCHAR(255) NOT NULL,
-                       source_url VARCHAR(MAX) NOT NULL,
+                       source_url TEXT NOT NULL,
                        source_author VARCHAR(255) NOT NULL,
                        tag1 VARCHAR(255) NULL,
                        tag2 VARCHAR(255) NULL,
                        tag3 VARCHAR(255) NULL,
-                       tag4 VARCHAR(255) NULL,
-                       PRIMARY KEY (id),
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+                       tag4 VARCHAR(255) NULL
+);

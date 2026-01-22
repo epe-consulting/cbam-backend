@@ -5,7 +5,7 @@ set -euo pipefail
 # Defaults (local dev)
 # ----------------------------
 DB_HOST="localhost"
-DB_PORT="3306"
+DB_PORT="5432"
 DB_NAME="cbam"
 DB_USER="cbamUser"
 DB_PASS="cbamPass"
@@ -49,7 +49,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 cd "$PROJECT_ROOT"
 
-DB_URL="jdbc:mysql://${DB_HOST}:${DB_PORT}/${DB_NAME}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"
+DB_URL="jdbc:postgresql://${DB_HOST}:${DB_PORT}/${DB_NAME}"
 
 # ----------------------------
 # Run Liquibase
@@ -61,7 +61,7 @@ echo "DB port      : $DB_PORT"
 echo "DB user      : $DB_USER"
 echo "Changelog    : $CHANGELOG"
 
-mvn -DskipTests liquibase:update \
+mvn -DskipTests org.liquibase:liquibase-maven-plugin:4.29.2:update \
   -Dliquibase.changeLogFile="$CHANGELOG" \
   -Dliquibase.url="$DB_URL" \
   -Dliquibase.username="$DB_USER" \
