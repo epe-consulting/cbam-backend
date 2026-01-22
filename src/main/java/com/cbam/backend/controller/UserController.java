@@ -46,5 +46,36 @@ public class UserController {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse);
         }
     }
+
+    @GetMapping
+    @PreAuthorize("hasRole('USER')")
+    public ResponseEntity<Map<String, Object>> getAllUsers() {
+        Map<String, Object> response = new HashMap<>();
+
+        try {
+            var users = userService.getAllUsers();
+
+            response.put("success", true);
+            response.put("count", users.size());
+            response.put(
+                    "users",
+                    users.stream().map(user -> Map.of(
+                            "id", user.getId(),
+                            "username", user.getUsername(),
+                            "email", user.getEmail(),
+                            "companyName", user.getCompanyName() != null ? user.getCompanyName() : "",
+                            "createdAt", user.getCreatedAt(),
+                            "modifiedAt", user.getModifiedAt()
+                    )).toList()
+            );
+
+            return ResponseEntity.ok(response);
+
+        } catch (RuntimeException e) {
+            response.put("success", false);
+            response.put("message", e.getMessage());
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
+        }
+    }
 }
 
