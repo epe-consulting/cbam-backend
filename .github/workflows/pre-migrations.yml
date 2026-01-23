@@ -10,6 +10,11 @@ jobs:
     runs-on: ubuntu-latest
     environment: production
 
+    # REQUIRED for OIDC federation
+    permissions:
+      contents: read
+      id-token: write
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -21,10 +26,30 @@ jobs:
           java-version: "17"
           cache: maven
 
+      # 1) Authenticate to GCP via Workload Identity Federation (no keys)
+      - name: Auth to Google Cloud (WIF)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
+          service_account: ${{ secrets.GCP_SA_EMAIL }}
+
+      # 2) Start Cloud SQL Auth Proxy (local port 5432)
+      - name: Start Cloud SQL Auth Proxy
+        run: |
+          curl -fsSL -o cloud-sql-proxy https://storage.googleapis.com/cloud-sql-connectors/cloud-sql-proxy/v2.10.0/cloud-sql-proxy.linux.amd64
+          chmod +x cloud-sql-proxy
+          ./cloud-sql-proxy "${{ secrets.GCP_CLOUDSQL_INSTANCE_CONNECTION_NAME }}" --port 5432 &
+          # quick wait so the port is ready
+          for i in {1..20}; do
+            (echo > /dev/tcp/127.0.0.1/5432) >/dev/null 2>&1 && break
+            sleep 1
+          done
+
+      # 3) Run Liquibase pointing to LOCALHOST (proxy)
       - name: Run Liquibase pre-migrations (Cloud SQL Postgres)
         env:
-          CBAM_DB_HOST: ${{ secrets.GCP_PG_HOST }}
-          CBAM_DB_PORT: ${{ secrets.GCP_PG_PORT }}
+          CBAM_DB_HOST: 127.0.0.1
+          CBAM_DB_PORT: 5432
           CBAM_DB_NAME: ${{ secrets.GCP_PG_DB }}
           CBAM_DB_USER: ${{ secrets.GCP_PG_USER }}
           CBAM_DB_PASS: ${{ secrets.GCP_PG_PASS }}
