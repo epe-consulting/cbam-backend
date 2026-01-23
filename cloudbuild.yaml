@@ -1,15 +1,13 @@
+
 steps:
   # 1) Start Cloud SQL Auth Proxy in background
   - name: gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.14.2
-    entrypoint: bash
+  - id: "cloud-sql-proxy"
+    name: "gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.14.2"
     args:
-      - -c
-      - |
-        /cloud-sql-proxy ${_INSTANCE_CONNECTION_NAME} \
-          --address 127.0.0.1 \
-          --port 5432 &
-        echo "Proxy started"
-        sleep 3
+      - "--port=5432"
+      - "project-9aa514da-147d-4412-a24:europe-west8:cbam"
+    waitFor: ["-"]
 
   # 2) Run Liquibase script using Maven/Java
   - name: maven:3.9.6-eclipse-temurin-17
