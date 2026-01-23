@@ -1,14 +1,14 @@
-name: pre-migrations
+name: pre-migrations-gcp-postgres
 
 on:
   workflow_dispatch:
-  pull_request:
   push:
-    branches: [ "main"]
+    branches: ["main"]
 
 jobs:
   liquibase-pre-migrations:
     runs-on: ubuntu-latest
+    environment: production
 
     steps:
       - name: Checkout
@@ -21,23 +21,13 @@ jobs:
           java-version: "17"
           cache: maven
 
-      - name: Run Liquibase pre-migrations
+      - name: Run Liquibase pre-migrations (Cloud SQL Postgres)
         env:
-          CBAM_DB_HOST: ${{ secrets.CBAM_DB_HOST }}
-          CBAM_DB_PORT: ${{ secrets.CBAM_DB_PORT }}
-          CBAM_DB_USER: ${{ secrets.CBAM_DB_USER }}
-          CBAM_DB_PASS: ${{ secrets.CBAM_DB_PASS }}
+          CBAM_DB_HOST: ${{ secrets.GCP_PG_HOST }}
+          CBAM_DB_PORT: ${{ secrets.GCP_PG_PORT }}
+          CBAM_DB_NAME: ${{ secrets.GCP_PG_DB }}
+          CBAM_DB_USER: ${{ secrets.GCP_PG_USER }}
+          CBAM_DB_PASS: ${{ secrets.GCP_PG_PASS }}
         run: |
           chmod +x ./scripts/run-pre-migrations.sh
-
-          # Fail fast if any secret is missing (otherwise you'll waste time debugging nonsense)
-          : "${CBAM_DB_HOST:?Missing secret CBAM_DB_HOST}"
-          : "${CBAM_DB_PORT:?Missing secret CBAM_DB_PORT}"
-          : "${CBAM_DB_USER:?Missing secret CBAM_DB_USER}"
-          : "${CBAM_DB_PASS:?Missing secret CBAM_DB_PASS}"
-
-          ./scripts/run-pre-migrations.sh \
-            --db-host "$CBAM_DB_HOST" \
-            --db-port "$CBAM_DB_PORT" \
-            --db-user "$CBAM_DB_USER" \
-            --db-pass "$CBAM_DB_PASS"
+          ./scripts/run-pre-migrations.sh
