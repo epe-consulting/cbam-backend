@@ -9,7 +9,7 @@ steps:
     name: "gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.14.2"
     waitFor: ["-"]
     args:
-      - "--address=127.0.0.1"
+      - "--address=0.0.0.0"
       - "--port=5432"
       - "project-9aa514da-147d-4412-a24:europe-west8:cbam"
 
