@@ -3,6 +3,8 @@ package com.cbam.backend.security;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -13,6 +15,8 @@ import java.util.function.Function;
 
 @Component
 public class JwtTokenProvider {
+    
+    private static final Logger logger = LoggerFactory.getLogger(JwtTokenProvider.class);
     
     @Value("${jwt.secret}")
     private String jwtSecret;
@@ -68,8 +72,17 @@ public class JwtTokenProvider {
                 .verifyWith(getSigningKey())
                 .build()
                 .parseSignedClaims(token);
-            return !isTokenExpired(token);
+            boolean expired = isTokenExpired(token);
+            if (expired) {
+                Date expiration = getExpirationDateFromToken(token);
+                Date now = new Date();
+                String username = getUsernameFromToken(token);
+                logger.warn(String.format("[JWT EXPIRED] Token has expired. Expiration: %s, Current: %s, Username: %s", 
+                    expiration, now, username));
+            }
+            return !expired;
         } catch (Exception e) {
+            logger.warn(String.format("[JWT EXPIRED] Token validation failed: %s", e.getMessage()));
             return false;
         }
     }
