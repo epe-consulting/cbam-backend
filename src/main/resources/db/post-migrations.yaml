@@ -18,13 +18,3 @@ databaseChangeLog:
             relativeToChangelogFile: false
             splitStatements: true
             stripComments: false
-
-  - changeSet:
-      id: post-003-emission-factors
-      author: cbam
-      changes:
-        - sqlFile:
-            path: /src/main/resources/db/changelog/post/content/003-emission-factors.sql
-            relativeToChangelogFile: false
-            splitStatements: true
-            stripComments: false
