@@ -14,27 +14,35 @@ steps:
       - "project-9aa514da-147d-4412-a24:europe-west8:cbam"
 
   # Step B: Run Liquibase against the proxy
-  - id: "liquibase-pre-migrations"
-    name: "maven:3.9.6-eclipse-temurin-17"
+  - id: liquibase-pre-migrations
+    name: maven:3.9.6-eclipse-temurin-17
     waitFor: ["-"]
-    entrypoint: "bash"
+    entrypoint: bash
     args:
-      - "-c"
+      - -c
       - |
         set -euo pipefail
-
-        echo "Waiting for Cloud SQL Proxy on 127.0.0.1:5432..."
-        for i in {1..60}; do
-          (echo > /dev/tcp/127.0.0.1/5432) >/dev/null 2>&1 && break
+        
+        apt-get update -y >/dev/null
+        apt-get install -y netcat-openbsd >/dev/null
+        
+        echo "Waiting for Cloud SQL Proxy on cloud-sql-proxy:5432..."
+        for i in {1..90}; do
+          if nc -z cloud-sql-proxy 5432; then
+            echo "Proxy is reachable."
+            break
+          fi
           sleep 2
         done
-
-        export CBAM_DB_HOST=127.0.0.1
-        export CBAM_DB_PORT=5432
-
-        export CBAM_DB_USER="$(gcloud secrets versions access latest --secret=cbam-db-user)"
-        export CBAM_DB_PASS="$(gcloud secrets versions access latest --secret=cbam-db-pass)"
-        export CBAM_DB_NAME="$(gcloud secrets versions access latest --secret=cbam-db-name)"
-
+        
+        if ! nc -z cloud-sql-proxy 5432; then
+          echo "Proxy never became reachable on cloud-sql-proxy:5432"
+          exit 1
+        fi
+        
         chmod +x ./scripts/run-pre-migrations.sh
-        ./scripts/run-pre-migrations.sh
+        ./scripts/run-pre-migrations.sh \
+          --db-host cloud-sql-proxy \
+          --db-port 5432 \
+          --db-user "$_DB_USER" \
+          --db-pass "$_DB_PASS"
