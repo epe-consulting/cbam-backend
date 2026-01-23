@@ -3,7 +3,7 @@ server:
 
 jwt:
   secret: 'aEidtaevxHzs/1km0Wxh9XckYiBu/LfS7JsxpudRplI='
-  expiration: 86400000
+  expiration: 3600000
 
 spring:
   datasource:
