@@ -9,6 +9,16 @@ databaseChangeLog:
             splitStatements: true
             stripComments: false
 
+  - changeSet:
+      id: pre-002-create-emission-factors-table
+      author: cbam
+      changes:
+        - sqlFile:
+            path: /src/main/resources/db/changelog/pre/002-create-emission-factors-table.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
 #  - changeSet:
 #      id: pre-002-seed-content
 #      author: cbam
