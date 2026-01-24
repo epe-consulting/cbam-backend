@@ -4,7 +4,7 @@ databaseChangeLog:
       author: cbam
       changes:
         - sqlFile:
-            path: /src/main/resources/db/changelog/pre/001-initial-migrations.sql
+            path: db/changelog/pre/001-initial-migrations.sql
             relativeToChangelogFile: false
             splitStatements: true
             stripComments: false
@@ -14,7 +14,28 @@ databaseChangeLog:
       author: cbam
       changes:
         - sqlFile:
-            path: /src/main/resources/db/changelog/pre/002-create-emission-factors-table.sql
+            path: db/changelog/pre/002-create-emission-factors-table.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+databaseChangeLog:
+  - changeSet:
+      id: post-001-admin
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/001-admin.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: post-002-users
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/002-users.sql
             relativeToChangelogFile: false
             splitStatements: true
             stripComments: false

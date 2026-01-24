@@ -10,7 +10,7 @@ DB_NAME="cbam"
 DB_USER="cbamUser"
 DB_PASS="cbamPass"
 
-CHANGELOG="src/main/resources/db/pre-migrations.yaml"
+CHANGELOG="src/main/resources/db/db-changelog-migrations.yaml"
 
 # ----------------------------
 # Parse arguments

@@ -10,7 +10,7 @@ spring:
 
   liquibase:
     enabled: true
-#    change-log: classpath:db/changelog/pre-migrations.yaml
+#    change-log: classpath:db/changelog/db-changelog-migrations.yaml
 
   jpa:
     hibernate:
