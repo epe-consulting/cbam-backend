@@ -19,7 +19,6 @@ databaseChangeLog:
             splitStatements: true
             stripComments: false
 
-databaseChangeLog:
   - changeSet:
       id: post-001-admin
       author: cbam
