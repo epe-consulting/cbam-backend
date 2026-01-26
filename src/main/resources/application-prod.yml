@@ -1,16 +1,12 @@
-spring:
-  profiles:
-    active: prod
-
   datasource:
-    url: jdbc:mysql://localhost:3306/cbam?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    url: jdbc:postgresql://localhost:5432/cbam
     username: cbamUser
     password: cbamPass
-    driver-class-name: com.mysql.cj.jdbc.Driver
+    driver-class-name: org.postgresql.Driver
 
   liquibase:
     enabled: true
-#    change-log: classpath:db/changelog/db-changelog-migrations.yaml
+    change-log: classpath:db/db-changelog-migrations.yaml
 
   jpa:
     hibernate:
