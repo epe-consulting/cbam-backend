@@ -23,6 +23,6 @@ jobs:
         env:
           GOOGLE_PROJECT: ${{ secrets.GCP_PROJECT_ID }}
         run: |
-          gcloud auth configure-docker ${{ secrets.GCP_REGION }}-docker.pkg.dev --quiet
-          docker build -t ${{ secrets.GCP_REGION }}-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/${{ secrets.ARTIFACT_REPO }}/cbam-backend:latest .
-          docker push ${{ secrets.GCP_REGION }}-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/${{ secrets.ARTIFACT_REPO }}/cbam-backend:latest
+          gcloud auth configure-docker europe-west8-docker.pkg.dev --quiet
+          docker build -t europe-west8-docker.pkg.dev/project-9aa514da-147d-4412-a24/cbam-prod-repo/cbam-backend:latest .
+          docker push europe-west8-docker.pkg.dev/project-9aa514da-147d-4412-a24/cbam-prod-repo/cbam-backend:latest
