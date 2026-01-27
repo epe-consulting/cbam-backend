@@ -53,9 +53,9 @@ CREATE TABLE emission_factors (
                        created_by_user_id BIGINT NULL,
                        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
                        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
-                       CONSTRAINT fk_emission_factor_type FOREIGN KEY (emission_factor_type_id) REFERENCES emission_factor_types(id),
-                       CONSTRAINT fk_nominator FOREIGN KEY (nominator_id) REFERENCES nominator(id),
-                       CONSTRAINT fk_denominator FOREIGN KEY (denominator_id) REFERENCES denominator(id),
-                       CONSTRAINT fk_emission_factor_value FOREIGN KEY (emission_factor_value_id) REFERENCES emission_factor_values(id),
-                       CONSTRAINT fk_created_by_user FOREIGN KEY (created_by_user_id) REFERENCES users(id)
+                       CONSTRAINT fk_emission_factor_type FOREIGN KEY (emission_factor_type_id) REFERENCES emission_factor_types(id) ON DELETE CASCADE,
+                       CONSTRAINT fk_nominator FOREIGN KEY (nominator_id) REFERENCES nominator(id) ON DELETE CASCADE,
+                       CONSTRAINT fk_denominator FOREIGN KEY (denominator_id) REFERENCES denominator(id) ON DELETE CASCADE,
+                       CONSTRAINT fk_emission_factor_value FOREIGN KEY (emission_factor_value_id) REFERENCES emission_factor_values(id) ON DELETE CASCADE,
+                       CONSTRAINT fk_created_by_user FOREIGN KEY (created_by_user_id) REFERENCES users(id) ON DELETE SET NULL
 );
