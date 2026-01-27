@@ -1,16 +1,16 @@
 CREATE TABLE emission_factor_types (
                        id BIGSERIAL PRIMARY KEY,
-                       emission_factor_type VARCHAR(255) NOT NULL
+                       emission_factor_type VARCHAR(255) NOT NULL UNIQUE
 );
 
 CREATE TABLE nominator (
                        id BIGSERIAL PRIMARY KEY,
-                       nominator VARCHAR(255) NOT NULL
+                       nominator VARCHAR(255) NOT NULL UNIQUE
 );
 
 CREATE TABLE denominator (
                        id BIGSERIAL PRIMARY KEY,
-                       denominator VARCHAR(255) NOT NULL
+                       denominator VARCHAR(255) NOT NULL UNIQUE
 );
 
 CREATE TABLE emission_factor_values (
@@ -29,10 +29,15 @@ CREATE TABLE emission_factor_values (
                        source_name VARCHAR(255) NOT NULL,
                        source_url TEXT NOT NULL,
                        source_author VARCHAR(255) NOT NULL,
-                       tag1 VARCHAR(255) NULL,
-                       tag2 VARCHAR(255) NULL,
-                       tag3 VARCHAR(255) NULL,
-                       tag4 VARCHAR(255) NULL
+                       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
+                       updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+CREATE TABLE emission_factor_value_tags (
+    emission_factor_value_id BIGINT NOT NULL
+        REFERENCES emission_factor_values(id) ON DELETE CASCADE,
+    tag VARCHAR(255) NOT NULL,
+    PRIMARY KEY (emission_factor_value_id, tag)
 );
 
 CREATE TABLE emission_factors (
@@ -46,6 +51,8 @@ CREATE TABLE emission_factors (
                        denominator_id BIGINT NULL,
                        emission_factor_value_id BIGINT NULL,
                        created_by_user_id BIGINT NULL,
+                       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
+                       updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
                        CONSTRAINT fk_emission_factor_type FOREIGN KEY (emission_factor_type_id) REFERENCES emission_factor_types(id),
                        CONSTRAINT fk_nominator FOREIGN KEY (nominator_id) REFERENCES nominator(id),
                        CONSTRAINT fk_denominator FOREIGN KEY (denominator_id) REFERENCES denominator(id),
