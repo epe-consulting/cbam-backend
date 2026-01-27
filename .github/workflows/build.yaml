@@ -22,13 +22,6 @@ jobs:
         else
           echo "MY_PROJECT_ENV=stg" >> $GITHUB_ENV
         fi
-        
-    - name: Load Spring env vars from GitHub Secrets
-      run: |
-        echo "SPRING_PROFILES_ACTIVE=${{ secrets.SPRING_PROFILES_ACTIVE }}" >> $GITHUB_ENV
-        echo "SPRING_DATASOURCE_URL=${{ secrets.SPRING_DATASOURCE_URL }}" >> $GITHUB_ENV
-        echo "SPRING_DATASOURCE_USERNAME=${{ secrets.SPRING_DATASOURCE_USERNAME }}" >> $GITHUB_ENV
-        echo "SPRING_DATASOURCE_PASSWORD=${{ secrets.SPRING_DATASOURCE_PASSWORD }}" >> $GITHUB_ENV
 
     - name: Authenticate with Google Cloud
       uses: google-github-actions/auth@v1
@@ -76,8 +69,8 @@ jobs:
           --project project-9aa514da-147d-4412-a24 \
           --service-account github-actions@project-9aa514da-147d-4412-a24.iam.gserviceaccount.com \
           --set-env-vars MY_ENV=${{ env.MY_PROJECT_ENV }} \
-          --set-env-vars SPRING_PROFILES_ACTIVE=${{env.SPRING_PROFILES_ACTIVE}} \
-          --set-env-vars SPRING_DATASOURCE_URL=${{env.SPRING_DATASOURCE_URL}} \
-          --set-env-vars SPRING_DATASOURCE_USERNAME=${{env.SPRING_DATASOURCE_USERNAME}} \
-          --set-env-vars SPRING_DATASOURCE_PASSWORD=${{env.SPRING_DATASOURCE_PASSWORD}} \
+          --set-env-vars SPRING_PROFILES_ACTIVE=${{ secrets.SPRING_PROFILES_ACTIVE }} \
+          --set-env-vars SPRING_DATASOURCE_URL=${{ secrets.SPRING_DATASOURCE_URL }} \
+          --set-env-vars SPRING_DATASOURCE_USERNAME=${{ secrets.SPRING_DATASOURCE_USERNAME }} \
+          --set-env-vars SPRING_DATASOURCE_PASSWORD=${{ secrets.SPRING_DATASOURCE_PASSWORD }} \
           --set-env-vars SPRING_LIQUIBASE_ENABLED=false
