@@ -12,9 +12,20 @@ databaseChangeLog:
   - changeSet:
       id: pre-002-create-emission-factors-table
       author: cbam
+      validCheckSum: ANY
       changes:
         - sqlFile:
             path: db/changelog/pre/002-create-emission-factors-table.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: pre-003-create-emission-factors-tables
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/pre/003-create-emission-factors-tables.sql
             relativeToChangelogFile: false
             splitStatements: true
             stripComments: false
