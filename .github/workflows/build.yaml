@@ -76,7 +76,7 @@ jobs:
           --project project-9aa514da-147d-4412-a24 \
           --service-account github-actions@project-9aa514da-147d-4412-a24.iam.gserviceaccount.com \
           --set-env-vars MY_ENV=${{ env.MY_PROJECT_ENV }} \
-          --set-env-vars SPRING_PROFILES_ACTIVE=${{ env.SPRING_PROFILES_ACTIVE }} \
-          --set-env-vars SPRING_DATASOURCE_URL=${{ env.SPRING_DATASOURCE_URL }} \
-          --set-env-vars SPRING_DATASOURCE_USERNAME=${{ env.SPRING_DATASOURCE_USERNAME }} \
-          --set-env-vars SPRING_DATASOURCE_PASSWORD=${{ env.SPRING_DATASOURCE_PASSWORD }}
+          --set-env-vars SPRING_PROFILES_ACTIVE=prod \
+          --set-env-vars SPRING_DATASOURCE_URL=jdbc:postgresql:///cbam?socketFactory=com.google.cloud.sql.postgres.SocketFactory&cloudSqlInstance=project-9aa514da-147d-4412-a24:europe-west8:cbam26 \
+          --set-env-vars SPRING_DATASOURCE_USERNAME=quantum \
+          --set-env-vars SPRING_DATASOURCE_PASSWORD=Quantumaccounting69!
