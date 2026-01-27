@@ -1,0 +1,45 @@
+name: Trigger auto deployment for cbam-prod
+
+# When this action will be executed
+on:
+  # Automatically trigger it when detected changes in repo
+  push:
+    branches: 
+      [ main ]
+    paths:
+    - '**'
+    - '.github/workflows/cbam-prod-AutoDeployTrigger-1d29212f-2dc4-46ba-ba53-663186c8c73d.yml'
+
+  # Allow manual trigger 
+  workflow_dispatch:
+      
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout to the branch
+        uses: actions/checkout@v2
+
+      - name: Azure Login
+        uses: azure/login@v2
+        with:
+          creds: ${{ secrets.CBAMPROD_AZURE_CREDENTIALS }}
+
+      - name: Build and push container image to registry
+        uses: azure/container-apps-deploy-action@v2
+        with:
+          appSourcePath: ${{ github.workspace }}
+          _dockerfilePathKey_: _dockerfilePath_
+          _targetLabelKey_: _targetLabel_
+          registryUrl: cbaregistry.azurecr.io
+          registryUsername: ${{ secrets.CBAMPROD_REGISTRY_USERNAME }}
+          registryPassword: ${{ secrets.CBAMPROD_REGISTRY_PASSWORD }}
+          containerAppName: cbam-prod
+          resourceGroup: cbam
+          imageToBuild: cbaregistry.azurecr.io/cbam-prod:${{ github.sha }}
+          
+            
+
+     
+
