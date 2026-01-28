@@ -1,11 +1,11 @@
-package com.cbam.backend.controller;
+package com.cbam.backend.admin.controller;
 
 import web.dto.request.CreateAdminUserRequest;
 import web.dto.request.LoginRequest;
-import com.cbam.backend.persistence.entity.Admin;
-import com.cbam.backend.repository.AdminRepository;
+import com.cbam.backend.admin.persistence.entity.Admin;
+import com.cbam.backend.admin.repository.AdminRepository;
 import com.cbam.backend.security.JwtTokenProvider;
-import com.cbam.backend.service.AdminService;
+import com.cbam.backend.admin.service.AdminService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;

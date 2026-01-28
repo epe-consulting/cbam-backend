@@ -1,6 +1,6 @@
-package com.cbam.backend.repository;
+package com.cbam.backend.admin.repository;
 
-import com.cbam.backend.persistence.entity.Admin;
+import com.cbam.backend.admin.persistence.entity.Admin;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 

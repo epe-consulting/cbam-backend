@@ -1,4 +1,4 @@
-package com.cbam.backend.config;
+package com.cbam.backend.security.config;
 
 import com.cbam.backend.security.JwtAuthenticationFilter;
 import jakarta.servlet.http.HttpServletResponse;

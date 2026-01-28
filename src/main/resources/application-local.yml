@@ -1,0 +1,21 @@
+server:
+  port: 8080
+
+jwt:
+  secret: 'aEidtaevxHzs/1km0Wxh9XckYiBu/LfS7JsxpudRplI='
+  expiration: 3600000
+
+
+datasource:
+  url: jdbc:postgresql://localhost:5432/cbam
+  username: cbamUser
+  password: cbamPass
+  driver-class-name: org.postgresql.Driver
+
+liquibase:
+  enabled: true
+  change-log: classpath:db/db-changelog-migrations.yaml
+
+jpa:
+  hibernate:
+    ddl-auto: validate
