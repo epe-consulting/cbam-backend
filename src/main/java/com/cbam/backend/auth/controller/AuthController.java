@@ -1,8 +1,8 @@
-package com.cbam.backend.controller;
+package com.cbam.backend.auth.controller;
 
 import web.dto.request.LoginRequest;
-import com.cbam.backend.persistence.entity.User;
-import com.cbam.backend.repository.UserRepository;
+import com.cbam.backend.users.persistence.entity.User;
+import com.cbam.backend.users.repository.UserRepository;
 import com.cbam.backend.security.JwtTokenProvider;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;

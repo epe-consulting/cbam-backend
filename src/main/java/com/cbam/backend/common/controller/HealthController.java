@@ -1,4 +1,4 @@
-package com.cbam.backend.controller;
+package com.cbam.backend.common.controller;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;

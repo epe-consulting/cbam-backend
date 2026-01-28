@@ -1,9 +1,9 @@
-package com.cbam.backend.security;
+package com.cbam.backend.security.service;
 
-import com.cbam.backend.persistence.entity.Admin;
-import com.cbam.backend.persistence.entity.User;
-import com.cbam.backend.repository.AdminRepository;
-import com.cbam.backend.repository.UserRepository;
+import com.cbam.backend.admin.persistence.entity.Admin;
+import com.cbam.backend.users.persistence.entity.User;
+import com.cbam.backend.admin.repository.AdminRepository;
+import com.cbam.backend.users.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;

@@ -1,8 +1,8 @@
-package com.cbam.backend.controller;
+package com.cbam.backend.users.controller;
 
 import web.dto.request.CreateUserRequest;
-import com.cbam.backend.persistence.entity.User;
-import com.cbam.backend.service.UserService;
+import com.cbam.backend.users.persistence.entity.User;
+import com.cbam.backend.users.service.UserService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
