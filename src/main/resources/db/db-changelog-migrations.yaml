@@ -20,7 +20,6 @@ databaseChangeLog:
             splitStatements: true
             stripComments: false
 
-databaseChangeLog:
   - changeSet:
       id: pre-003-create-emission-factors-tables
       author: cbam
