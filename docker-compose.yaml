@@ -31,7 +31,7 @@ services:
       - "8080:8080"
     environment:
       SPRING_PROFILES_ACTIVE: prod
-      SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/cbam
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/cbam
       SPRING_DATASOURCE_USERNAME: cbamUser
       SPRING_DATASOURCE_PASSWORD: cbamPass
 
