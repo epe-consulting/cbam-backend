@@ -1,5 +1,6 @@
 package com.cbam.backend.users.service;
 
+import com.cbam.backend.common.service.AbstractLoggingService;
 import web.dto.request.CreateUserRequest;
 import com.cbam.backend.users.persistence.entity.User;
 import com.cbam.backend.users.repository.UserRepository;
@@ -11,7 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 
 @Service
-public class UserService {
+public class UserService extends AbstractLoggingService {
     
     @Autowired
     private UserRepository userRepository;
@@ -23,11 +24,13 @@ public class UserService {
     public User createUser(CreateUserRequest request) {
         // Check if username already exists
         if (userRepository.existsByUsername(request.getUsername())) {
+            log.error("Username already exists: {}", request.getUsername());
             throw new RuntimeException("Username already exists: " + request.getUsername());
         }
         
         // Check if email already exists
         if (userRepository.existsByEmail(request.getEmail())) {
+            log.error("Email already exists: {}", request.getEmail());
             throw new RuntimeException("Email already exists: " + request.getEmail());
         }
         
