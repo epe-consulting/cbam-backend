@@ -41,7 +41,7 @@ public class UserController {
             ));
             
             return ResponseEntity.status(HttpStatus.CREATED).body(response);
-        } catch (RuntimeException e) {
+        } catch (Exception e) {
             Map<String, Object> errorResponse = new HashMap<>();
             errorResponse.put("success", false);
             errorResponse.put("message", e.getMessage());
@@ -73,7 +73,7 @@ public class UserController {
 
             return ResponseEntity.ok(response);
 
-        } catch (RuntimeException e) {
+        } catch (Exception e) {
             response.put("success", false);
             response.put("message", e.getMessage());
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
@@ -93,7 +93,7 @@ public class UserController {
             // Get user from database
             return getMapResponseEntity(username, response);
 
-        } catch (RuntimeException e) {
+        } catch (Exception e) {
             response.put("success", false);
             response.put("message", e.getMessage());
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
@@ -117,7 +117,7 @@ public class UserController {
                     "modifiedAt", user.getModifiedAt()
             ));
             return ResponseEntity.ok(response);
-        } catch (RuntimeException e) {
+        } catch (Exception e) {
             response.put("success", false);
             response.put("message", e.getMessage());
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
@@ -141,7 +141,7 @@ public class UserController {
                     "modifiedAt", user.getModifiedAt()
             ));
             return ResponseEntity.ok(response);
-        } catch (RuntimeException e) {
+        } catch (Exception e) {
             response.put("success", false);
             response.put("message", e.getMessage());
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
@@ -154,7 +154,7 @@ public class UserController {
         Map<String, Object> response = new HashMap<>();
         try {
             return getMapResponseEntity(username, response);
-        } catch (RuntimeException e) {
+        } catch (Exception e) {
             response.put("success", false);
             response.put("message", e.getMessage());
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
