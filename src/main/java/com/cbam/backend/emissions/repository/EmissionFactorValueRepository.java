@@ -14,4 +14,12 @@ public interface EmissionFactorValueRepository extends JpaRepository<EmissionFac
     List<EmissionFactorValue> findBySourceName(String sourceName);
 
     List<EmissionFactorValue> findByLocation(String location);
+
+    List<EmissionFactorValue> findByCreatedByUserIsNullOrCreatedByUser_IdOrderById(Long userId);
+
+    List<EmissionFactorValue> findByYearAndCreatedByUserIsNullOrCreatedByUser_Id(Integer year, Long userId);
+
+    List<EmissionFactorValue> findBySourceNameAndCreatedByUserIsNullOrCreatedByUser_Id(String sourceName, Long userId);
+
+    List<EmissionFactorValue> findByLocationAndCreatedByUserIsNullOrCreatedByUser_Id(String location, Long userId);
 }

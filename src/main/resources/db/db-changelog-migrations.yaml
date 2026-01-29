@@ -31,6 +31,16 @@ databaseChangeLog:
             stripComments: false
 
   - changeSet:
+      id: pre-004-add-created-by-user-id
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/pre/004-add-created-by-user-id.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
       id: post-001-admin
       author: cbam
       changes:
