@@ -41,7 +41,7 @@ public class UserController {
             ));
             
             return ResponseEntity.status(HttpStatus.CREATED).body(response);
-        } catch (RuntimeException e) {
+        } catch (Exception e) {
             Map<String, Object> errorResponse = new HashMap<>();
             errorResponse.put("success", false);
             errorResponse.put("message", e.getMessage());
@@ -73,7 +73,7 @@ public class UserController {
 
             return ResponseEntity.ok(response);
 
-        } catch (RuntimeException e) {
+        } catch (Exception e) {
             response.put("success", false);
             response.put("message", e.getMessage());
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
@@ -91,25 +91,89 @@ public class UserController {
             String username = authentication.getName();
             
             // Get user from database
-            User user = userService.getUserByUsername(username);
-            
+            return getMapResponseEntity(username, response);
+
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", e.getMessage());
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
+        }
+    }
+
+    @GetMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Map<String, Object>> getUserById(@PathVariable Long id) {
+        Map<String, Object> response = new HashMap<>();
+        try {
+            User user = (User) userService.getById(id);
+
             response.put("success", true);
             response.put("user", Map.of(
+                    "id", user.getId(),
+                    "username", user.getUsername(),
+                    "email", user.getEmail(),
+                    "companyName", user.getCompanyName() != null ? user.getCompanyName() : "",
+                    "createdAt", user.getCreatedAt(),
+                    "modifiedAt", user.getModifiedAt()
+            ));
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", e.getMessage());
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
+        }
+    }
+
+    @GetMapping("/email")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Map<String, Object>> getUserByEmail(@RequestParam String email) {
+        Map<String, Object> response = new HashMap<>();
+        try {
+            User user = (User) userService.getByEmail(email);
+
+            response.put("success", true);
+            response.put("user", Map.of(
+                    "id", user.getId(),
+                    "username", user.getUsername(),
+                    "email", user.getEmail(),
+                    "companyName", user.getCompanyName() != null ? user.getCompanyName() : "",
+                    "createdAt", user.getCreatedAt(),
+                    "modifiedAt", user.getModifiedAt()
+            ));
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", e.getMessage());
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
+        }
+    }
+
+    @GetMapping("/username/{username}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Map<String, Object>> getUserByUsername(@PathVariable String username) {
+        Map<String, Object> response = new HashMap<>();
+        try {
+            return getMapResponseEntity(username, response);
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", e.getMessage());
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
+        }
+    }
+
+    private ResponseEntity<Map<String, Object>> getMapResponseEntity(@PathVariable String username, Map<String, Object> response) {
+        User user = userService.getUserByUsername(username);
+
+        response.put("success", true);
+        response.put("user", Map.of(
                 "id", user.getId(),
                 "username", user.getUsername(),
                 "email", user.getEmail(),
                 "companyName", user.getCompanyName() != null ? user.getCompanyName() : "",
                 "createdAt", user.getCreatedAt(),
                 "modifiedAt", user.getModifiedAt()
-            ));
-
-            return ResponseEntity.ok(response);
-
-        } catch (RuntimeException e) {
-            response.put("success", false);
-            response.put("message", e.getMessage());
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
-        }
+        ));
+        return ResponseEntity.ok(response);
     }
 }
 

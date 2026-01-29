@@ -19,3 +19,10 @@
   jpa:
     hibernate:
       ddl-auto: validate
+
+  logging:
+    level:
+      root: INFO
+      com.cbam: DEBUG
+      org.springframework: INFO
+      org.hibernate.SQL: WARN
