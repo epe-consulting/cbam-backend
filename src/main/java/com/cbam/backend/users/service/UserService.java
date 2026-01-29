@@ -59,6 +59,7 @@ public class UserService extends AbstractLoggingService {
         }
     }
 
+    @Transactional
     public User getUserByUsername(String username) {
         try {
             return userRepository.findByUsername(username)
@@ -74,6 +75,13 @@ public class UserService extends AbstractLoggingService {
         log.debug("Fetching user id={}", id);
         return userRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException("User not found: " + id));
+    }
+
+    @Transactional(readOnly = true)
+    public Object getByEmail(String email) {
+        log.debug("Fetching user email={}", email);
+        return userRepository.findByEmail(email)
+                .orElseThrow(() -> new NotFoundException("User not found: " + email));
     }
 }
 

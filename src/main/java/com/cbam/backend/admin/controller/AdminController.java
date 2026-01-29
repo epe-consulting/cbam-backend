@@ -1,5 +1,6 @@
 package com.cbam.backend.admin.controller;
 
+import com.cbam.backend.common.exceptions.BadRequestException;
 import web.dto.request.CreateAdminUserRequest;
 import web.dto.request.LoginRequest;
 import com.cbam.backend.admin.persistence.entity.Admin;
@@ -15,6 +16,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -38,10 +40,10 @@ public class AdminController {
         try {
             // Find admin by email
             Admin admin = adminRepository.findByEmail(loginRequest.getEmail())
-                    .orElseThrow(() -> new RuntimeException("Invalid email or password"));
+                    .orElseThrow(() -> new BadRequestException("Invalid email or password"));
             
             if (!passwordEncoder.matches(loginRequest.getPassword(), admin.getPassword())) {
-                throw new RuntimeException("Invalid email or password");
+                throw new BadRequestException("Invalid email or password");
             }
             
             String token = tokenProvider.generateToken(admin.getUsername(), "ADMIN");
@@ -88,6 +90,83 @@ public class AdminController {
             errorResponse.put("success", false);
             errorResponse.put("message", e.getMessage());
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse);
+        }
+    }
+
+    @GetMapping("/all")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Map<String, Object>> getAllAdmins() {
+        try {
+            List<Admin> admins = adminService.getAllAdmins();
+
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", true);
+            response.put("admins", admins);
+            response.put("count", admins.size());
+
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            Map<String, Object> errorResponse = new HashMap<>();
+            errorResponse.put("success", false);
+            errorResponse.put("message", e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorResponse);
+        }
+    }
+
+    @GetMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Map<String, Object>> getAdminById(@PathVariable Long id) {
+        try {
+            Admin admin = adminService.getById(id);
+
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", true);
+            response.put("admin", admin);
+
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            Map<String, Object> errorResponse = new HashMap<>();
+            errorResponse.put("success", false);
+            errorResponse.put("message", e.getMessage());
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse);
+        }
+    }
+
+    @GetMapping("/username/{username}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Map<String, Object>> getAdminByUsername(@PathVariable String username) {
+        try {
+            Admin admin = adminService.getByUsername(username);
+
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", true);
+            response.put("admin", admin);
+
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            Map<String, Object> errorResponse = new HashMap<>();
+            errorResponse.put("success", false);
+            errorResponse.put("message", e.getMessage());
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse);
+        }
+    }
+
+    @GetMapping("/email")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Map<String, Object>> getAdminByEmail(@RequestParam String email) {
+        try {
+            Admin admin = adminService.getByEmail(email);
+
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", true);
+            response.put("admin", admin);
+
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            Map<String, Object> errorResponse = new HashMap<>();
+            errorResponse.put("success", false);
+            errorResponse.put("message", e.getMessage());
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse);
         }
     }
 }
