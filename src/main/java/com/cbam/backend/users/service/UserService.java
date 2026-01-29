@@ -1,5 +1,6 @@
 package com.cbam.backend.users.service;
 
+import com.cbam.backend.common.exceptions.NotFoundException;
 import com.cbam.backend.common.service.AbstractLoggingService;
 import web.dto.request.CreateUserRequest;
 import com.cbam.backend.users.persistence.entity.User;
@@ -33,24 +34,46 @@ public class UserService extends AbstractLoggingService {
             log.error("Email already exists: {}", request.getEmail());
             throw new RuntimeException("Email already exists: " + request.getEmail());
         }
-        
-        // Create new user
-        User user = new User();
-        user.setUsername(request.getUsername());
-        user.setEmail(request.getEmail());
-        user.setPassword(passwordEncoder.encode(request.getPassword()));
-        user.setCompanyName(request.getCompanyName());
-        
-        return userRepository.save(user);
+
+        try {
+            // Create new user
+            User user = new User();
+            user.setUsername(request.getUsername());
+            user.setEmail(request.getEmail());
+            user.setPassword(passwordEncoder.encode(request.getPassword()));
+            user.setCompanyName(request.getCompanyName());
+
+            return userRepository.save(user);
+        } catch (Exception e) {
+            log.error("Error creating user: {}", e.getMessage());
+            throw e;
+        }
     }
 
     public List<User> getAllUsers() {
-        return userRepository.findAll();
+        try {
+            return userRepository.findAll();
+        } catch (Exception e) {
+            log.error("Error getting all users: {}", e.getMessage());
+            throw new RuntimeException(e);
+        }
     }
 
     public User getUserByUsername(String username) {
-        return userRepository.findByUsername(username)
-                .orElseThrow(() -> new RuntimeException("User not found: " + username));
+        try {
+            return userRepository.findByUsername(username)
+                    .orElseThrow(() -> new NotFoundException("User not found: " + username));
+        } catch (Exception e) {
+            log.error("Error getting user by username: {}", e.getMessage());
+            throw e;
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public Object getById(Long id) {
+        log.debug("Fetching user id={}", id);
+        return userRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException("User not found: " + id));
     }
 }
 
