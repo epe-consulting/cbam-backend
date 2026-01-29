@@ -61,7 +61,7 @@ databaseChangeLog:
             stripComments: false
 
   - changeSet:
-      id: pre-004-create-company-table
+      id: pre-005-create-company-table
       author: cbam
       changes:
         - sqlFile:
@@ -71,7 +71,7 @@ databaseChangeLog:
             stripComments: false
 
   - changeSet:
-      id: pre-005-create-projects-and-cbam-calculations
+      id: pre-006-create-projects-and-cbam-calculations
       author: cbam
       changes:
         - sqlFile:
@@ -81,7 +81,7 @@ databaseChangeLog:
             stripComments: false
 
   - changeSet:
-      id: pre-006-create-cbam-product-selections-and-form-templates
+      id: pre-007-create-cbam-product-selections-and-form-templates
       author: cbam
       changes:
         - sqlFile:
@@ -91,7 +91,7 @@ databaseChangeLog:
             stripComments: false
 
   - changeSet:
-      id: pre-007-create-cbam-questions-units-answers
+      id: pre-008-create-cbam-questions-units-answers
       author: cbam
       changes:
         - sqlFile:
@@ -101,7 +101,7 @@ databaseChangeLog:
             stripComments: false
 
   - changeSet:
-      id: pre-008-create-cbam-results-and-breakdown
+      id: pre-009-create-cbam-results-and-breakdown
       author: cbam
       changes:
         - sqlFile:
@@ -111,7 +111,7 @@ databaseChangeLog:
             stripComments: false
 
   - changeSet:
-      id: pre-009-create-cbam-reports-shares-audit
+      id: pre-0010-create-cbam-reports-shares-audit
       author: cbam
       changes:
         - sqlFile:
