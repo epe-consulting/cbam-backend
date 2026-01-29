@@ -120,6 +120,16 @@ databaseChangeLog:
             splitStatements: false
             stripComments: false
 
+  - changeSet:
+      id: pre-011-create-cbam-routes-and-sessions
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/pre/011-create-cbam-routes-and-sessions.sql
+            relativeToChangelogFile: false
+            splitStatements: false
+            stripComments: false
+
 #  - changeSet:
 #      id: pre-002-seed-content
 #      author: cbam
