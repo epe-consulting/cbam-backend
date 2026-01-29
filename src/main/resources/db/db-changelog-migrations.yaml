@@ -50,6 +50,66 @@ databaseChangeLog:
             splitStatements: true
             stripComments: false
 
+  - changeSet:
+      id: pre-004-create-company-table
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/pre/004-create-company-table.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: pre-005-create-projects-and-cbam-calculations
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/pre/005-create-projects-and-cbam-calculations.sql
+            relativeToChangelogFile: false
+            splitStatements: false
+            stripComments: false
+
+  - changeSet:
+      id: pre-006-create-cbam-product-selections-and-form-templates
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/pre/006-create-cbam-product-selections-and-form-templates.sql
+            relativeToChangelogFile: false
+            splitStatements: false
+            stripComments: false
+
+  - changeSet:
+      id: pre-007-create-cbam-questions-units-answers
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/pre/007-create-cbam-questions-units-answers.sql
+            relativeToChangelogFile: false
+            splitStatements: false
+            stripComments: false
+
+  - changeSet:
+      id: pre-008-create-cbam-results-and-breakdown
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/pre/008-create-cbam-results-and-breakdown.sql
+            relativeToChangelogFile: false
+            splitStatements: false
+            stripComments: false
+
+  - changeSet:
+      id: pre-009-create-cbam-reports-shares-audit
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/pre/009-create-cbam-reports-shares-audit.sql
+            relativeToChangelogFile: false
+            splitStatements: false
+            stripComments: false
+
 #  - changeSet:
 #      id: pre-002-seed-content
 #      author: cbam
