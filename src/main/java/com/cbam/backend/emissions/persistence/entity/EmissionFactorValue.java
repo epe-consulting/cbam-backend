@@ -1,5 +1,6 @@
 package com.cbam.backend.emissions.persistence.entity;
 
+import com.cbam.backend.users.persistence.entity.User;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -70,6 +71,10 @@ public class EmissionFactorValue {
     )
     @Column(name = "tag", nullable = false)
     private Set<String> tags = new HashSet<>();
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "created_by_user_id")
+    private User createdByUser;
 
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
