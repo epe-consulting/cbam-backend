@@ -1,0 +1,117 @@
+package com.cbam.backend.calculation.service;
+
+import com.cbam.backend.calculation.persistence.entity.Calculation;
+import com.cbam.backend.calculation.repository.CalculationRepository;
+import com.cbam.backend.common.exceptions.NotFoundException;
+import com.cbam.backend.common.service.AbstractLoggingService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+
+@Service
+public class CalculationService extends AbstractLoggingService {
+
+    @Autowired
+    private CalculationRepository calculationRepository;
+
+    @Transactional
+    public Calculation create(Calculation calculation) {
+        logStart("CalculationService#create");
+
+        if (calculation == null) {
+            log.warn("Create calculation rejected: null payload");
+            throw new IllegalArgumentException("Calculation is required");
+        }
+        if (calculation.getCompany() == null || calculation.getCompany().getId() == null) {
+            log.warn("Create calculation rejected: missing company");
+            throw new IllegalArgumentException("Company is required");
+        }
+        if (calculation.getCreatedByUser() == null || calculation.getCreatedByUser().getId() == null) {
+            log.warn("Create calculation rejected: missing createdByUser");
+            throw new IllegalArgumentException("CreatedByUser is required");
+        }
+
+        Calculation saved = calculationRepository.save(calculation);
+
+        log.info("Calculation created: id={} companyId={} createdByUserId={} status={} step={}",
+                saved.getId(),
+                saved.getCompany().getId(),
+                saved.getCreatedByUser().getId(),
+                saved.getStatus(),
+                saved.getCurrentStep());
+
+        logEnd("CalculationService#create");
+        return saved;
+    }
+
+    @Transactional(readOnly = true)
+    public List<Calculation> getAll() {
+        logStart("CalculationService#getAll");
+        List<Calculation> list = calculationRepository.findAll();
+        log.debug("Fetched calculations: count={}", list.size());
+        logEnd("CalculationService#getAll");
+        return list;
+    }
+
+    @Transactional(readOnly = true)
+    public Calculation getById(Long id) {
+        logStart("CalculationService#getById");
+        log.debug("Fetching calculation id={}", id);
+
+        Calculation calculation = calculationRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException("Calculation not found: " + id));
+
+        logEnd("CalculationService#getById");
+        return calculation;
+    }
+
+    @Transactional(readOnly = true)
+    public List<Calculation> getByCompanyId(Long companyId) {
+        logStart("CalculationService#getByCompanyId");
+        log.debug("Fetching calculations by companyId={}", companyId);
+
+        List<Calculation> list = calculationRepository.findByCompany_Id(companyId);
+        log.debug("Fetched calculations by companyId={}: count={}", companyId, list.size());
+
+        logEnd("CalculationService#getByCompanyId");
+        return list;
+    }
+
+    @Transactional(readOnly = true)
+    public List<Calculation> getByCreatedByUserId(Long userId) {
+        logStart("CalculationService#getByCreatedByUserId");
+        log.debug("Fetching calculations by createdByUserId={}", userId);
+
+        List<Calculation> list = calculationRepository.findByCreatedByUser_Id(userId);
+        log.debug("Fetched calculations by createdByUserId={}: count={}", userId, list.size());
+
+        logEnd("CalculationService#getByCreatedByUserId");
+        return list;
+    }
+
+    @Transactional(readOnly = true)
+    public List<Calculation> getByStatus(Calculation.CalculationStatus status) {
+        logStart("CalculationService#getByStatus");
+        log.debug("Fetching calculations by status={}", status);
+
+        List<Calculation> list = calculationRepository.findByStatus(status);
+        log.debug("Fetched calculations by status={}: count={}", status, list.size());
+
+        logEnd("CalculationService#getByStatus");
+        return list;
+    }
+
+    @Transactional(readOnly = true)
+    public List<Calculation> getByCompanyIdAndStatus(Long companyId, Calculation.CalculationStatus status) {
+        logStart("CalculationService#getByCompanyIdAndStatus");
+        log.debug("Fetching calculations by companyId={} status={}", companyId, status);
+
+        List<Calculation> list = calculationRepository.findByCompany_IdAndStatus(companyId, status);
+        log.debug("Fetched calculations by companyId={} status={}: count={}", companyId, status, list.size());
+
+        logEnd("CalculationService#getByCompanyIdAndStatus");
+        return list;
+    }
+}

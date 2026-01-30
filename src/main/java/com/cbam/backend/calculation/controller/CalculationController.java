@@ -1,0 +1,166 @@
+package com.cbam.backend.calculation.controller;
+
+import com.cbam.backend.calculation.persistence.entity.Calculation;
+import com.cbam.backend.calculation.service.CalculationService;
+import jakarta.validation.constraints.NotNull;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+@RestController
+@RequestMapping("/calculations")
+@Validated
+public class CalculationController {
+
+    @Autowired
+    private CalculationService calculationService;
+
+    @PostMapping("/create")
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
+    public ResponseEntity<Map<String, Object>> create(@RequestBody Calculation calculation) {
+        try {
+            Calculation saved = calculationService.create(calculation);
+
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", true);
+            response.put("message", "Calculation created successfully");
+            response.put("calculation", saved);
+
+            return ResponseEntity.status(HttpStatus.CREATED).body(response);
+        } catch (RuntimeException e) {
+            Map<String, Object> errorResponse = new HashMap<>();
+            errorResponse.put("success", false);
+            errorResponse.put("message", e.getMessage());
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse);
+        }
+    }
+
+    @GetMapping("/all")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Map<String, Object>> getAll() {
+        try {
+            List<Calculation> calculations = calculationService.getAll();
+
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", true);
+            response.put("count", calculations.size());
+            response.put("calculations", calculations);
+
+            return ResponseEntity.ok(response);
+        } catch (RuntimeException e) {
+            Map<String, Object> errorResponse = new HashMap<>();
+            errorResponse.put("success", false);
+            errorResponse.put("message", e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorResponse);
+        }
+    }
+
+    @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
+    public ResponseEntity<Map<String, Object>> getById(@PathVariable Long id) {
+        try {
+            Calculation calculation = calculationService.getById(id);
+
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", true);
+            response.put("calculation", calculation);
+
+            return ResponseEntity.ok(response);
+        } catch (RuntimeException e) {
+            Map<String, Object> errorResponse = new HashMap<>();
+            errorResponse.put("success", false);
+            errorResponse.put("message", e.getMessage());
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse);
+        }
+    }
+
+    @GetMapping("/company/{companyId}")
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
+    public ResponseEntity<Map<String, Object>> getByCompanyId(@PathVariable Long companyId) {
+        try {
+            List<Calculation> calculations = calculationService.getByCompanyId(companyId);
+
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", true);
+            response.put("count", calculations.size());
+            response.put("calculations", calculations);
+
+            return ResponseEntity.ok(response);
+        } catch (RuntimeException e) {
+            Map<String, Object> errorResponse = new HashMap<>();
+            errorResponse.put("success", false);
+            errorResponse.put("message", e.getMessage());
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse);
+        }
+    }
+
+    @GetMapping("/user/{userId}")
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
+    public ResponseEntity<Map<String, Object>> getByCreatedByUserId(@PathVariable Long userId) {
+        try {
+            List<Calculation> calculations = calculationService.getByCreatedByUserId(userId);
+
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", true);
+            response.put("count", calculations.size());
+            response.put("calculations", calculations);
+
+            return ResponseEntity.ok(response);
+        } catch (RuntimeException e) {
+            Map<String, Object> errorResponse = new HashMap<>();
+            errorResponse.put("success", false);
+            errorResponse.put("message", e.getMessage());
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse);
+        }
+    }
+
+    @GetMapping("/status")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Map<String, Object>> getByStatus(@RequestParam @NotNull Calculation.CalculationStatus status) {
+        try {
+            List<Calculation> calculations = calculationService.getByStatus(status);
+
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", true);
+            response.put("count", calculations.size());
+            response.put("calculations", calculations);
+
+            return ResponseEntity.ok(response);
+        } catch (RuntimeException e) {
+            Map<String, Object> errorResponse = new HashMap<>();
+            errorResponse.put("success", false);
+            errorResponse.put("message", e.getMessage());
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse);
+        }
+    }
+
+    @GetMapping("/company-status")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Map<String, Object>> getByCompanyIdAndStatus(
+            @RequestParam Long companyId,
+            @RequestParam @NotNull Calculation.CalculationStatus status
+    ) {
+        try {
+            List<Calculation> calculations = calculationService.getByCompanyIdAndStatus(companyId, status);
+
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", true);
+            response.put("count", calculations.size());
+            response.put("calculations", calculations);
+
+            return ResponseEntity.ok(response);
+        } catch (RuntimeException e) {
+            Map<String, Object> errorResponse = new HashMap<>();
+            errorResponse.put("success", false);
+            errorResponse.put("message", e.getMessage());
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse);
+        }
+    }
+}
