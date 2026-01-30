@@ -83,7 +83,7 @@ public class EmissionFactorController {
     @PreAuthorize("hasAnyRole('ADMIN', 'USER')")
     public ResponseEntity<Map<String, Object>> getAll() {
         try {
-            List<Map<String, Object>> emissionFactors = emissionFactorService.getAll(getCurrentUsername(), isAdmin());
+            List<EmissionFactor> emissionFactors = emissionFactorService.getAll(getCurrentUsername(), isAdmin());
 
             Map<String, Object> response = new HashMap<>();
             response.put("success", true);
