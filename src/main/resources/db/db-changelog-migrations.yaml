@@ -61,74 +61,35 @@ databaseChangeLog:
             stripComments: false
 
   - changeSet:
-      id: pre-005-create-company-table
+      id: pre-005-create-company-table-and-calculation
       author: cbam
       changes:
         - sqlFile:
-            path: db/changelog/pre/005-create-company-table.sql
-            relativeToChangelogFile: false
-            splitStatements: true
-            stripComments: false
-
-  - changeSet:
-      id: pre-006-create-projects-and-cbam-calculations
-      author: cbam
-      changes:
-        - sqlFile:
-            path: db/changelog/pre/006-create-projects-and-cbam-calculations.sql
+            path: db/changelog/pre/005-create-company-table-and-calculation.sql
             relativeToChangelogFile: false
             splitStatements: false
             stripComments: false
 
   - changeSet:
-      id: pre-007-create-cbam-product-selections-and-form-templates
+      id: pre-006-create-product-tables
       author: cbam
       changes:
         - sqlFile:
-            path: db/changelog/pre/007-create-cbam-product-selections-and-form-templates.sql
+            path: db/changelog/pre/006-create-product-tables.sql
             relativeToChangelogFile: false
             splitStatements: false
             stripComments: false
 
-  - changeSet:
-      id: pre-008-create-cbam-questions-units-answers
-      author: cbam
-      changes:
-        - sqlFile:
-            path: db/changelog/pre/008-create-cbam-questions-units-answers.sql
-            relativeToChangelogFile: false
-            splitStatements: false
-            stripComments: false
 
-  - changeSet:
-      id: pre-009-create-cbam-results-and-breakdown
-      author: cbam
-      changes:
-        - sqlFile:
-            path: db/changelog/pre/009-create-cbam-results-and-breakdown.sql
-            relativeToChangelogFile: false
-            splitStatements: false
-            stripComments: false
-
-  - changeSet:
-      id: pre-0010-create-cbam-reports-shares-audit
-      author: cbam
-      changes:
-        - sqlFile:
-            path: db/changelog/pre/010-create-cbam-reports-shares-audit.sql
-            relativeToChangelogFile: false
-            splitStatements: false
-            stripComments: false
-
-  - changeSet:
-      id: pre-011-create-cbam-routes-and-sessions
-      author: cbam
-      changes:
-        - sqlFile:
-            path: db/changelog/pre/011-create-cbam-routes-and-sessions.sql
-            relativeToChangelogFile: false
-            splitStatements: false
-            stripComments: false
+#  - changeSet:
+#      id: pre-011-create-cbam-routes-and-sessions
+#      author: cbam
+#      changes:
+#        - sqlFile:
+#            path: db/changelog/pre/011-create-cbam-routes-and-sessions.sql
+#            relativeToChangelogFile: false
+#            splitStatements: false
+#            stripComments: false
 
 #  - changeSet:
 #      id: pre-002-seed-content
