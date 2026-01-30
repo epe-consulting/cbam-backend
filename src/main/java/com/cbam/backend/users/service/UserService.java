@@ -41,7 +41,7 @@ public class UserService extends AbstractLoggingService {
             user.setUsername(request.getUsername());
             user.setEmail(request.getEmail());
             user.setPassword(passwordEncoder.encode(request.getPassword()));
-            user.setCompanyName(request.getCompanyName());
+            user.setCompanyId(request.getCompanyId());
 
             return userRepository.save(user);
         } catch (Exception e) {

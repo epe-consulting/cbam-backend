@@ -35,7 +35,7 @@ public class UserController {
                 "id", user.getId(),
                 "username", user.getUsername(),
                 "email", user.getEmail(),
-                "companyName", user.getCompanyName() != null ? user.getCompanyName() : "",
+                "companyName", user.getCompany().getName() != null ? user.getCompany().getName() : "",
                 "createdAt", user.getCreatedAt(),
                 "modifiedAt", user.getModifiedAt()
             ));
@@ -65,7 +65,7 @@ public class UserController {
                             "id", user.getId(),
                             "username", user.getUsername(),
                             "email", user.getEmail(),
-                            "companyName", user.getCompanyName() != null ? user.getCompanyName() : "",
+                            "companyName", user.getCompany().getName() != null ? user.getCompany().getName() : "",
                             "createdAt", user.getCreatedAt(),
                             "modifiedAt", user.getModifiedAt()
                     )).toList()
@@ -112,7 +112,7 @@ public class UserController {
                     "id", user.getId(),
                     "username", user.getUsername(),
                     "email", user.getEmail(),
-                    "companyName", user.getCompanyName() != null ? user.getCompanyName() : "",
+                    "companyName", user.getCompany().getName() != null ? user.getCompany().getName() : "",
                     "createdAt", user.getCreatedAt(),
                     "modifiedAt", user.getModifiedAt()
             ));
@@ -136,7 +136,7 @@ public class UserController {
                     "id", user.getId(),
                     "username", user.getUsername(),
                     "email", user.getEmail(),
-                    "companyName", user.getCompanyName() != null ? user.getCompanyName() : "",
+                    "companyName", user.getCompany().getName() != null ? user.getCompany().getName() : "",
                     "createdAt", user.getCreatedAt(),
                     "modifiedAt", user.getModifiedAt()
             ));
@@ -169,7 +169,7 @@ public class UserController {
                 "id", user.getId(),
                 "username", user.getUsername(),
                 "email", user.getEmail(),
-                "companyName", user.getCompanyName() != null ? user.getCompanyName() : "",
+                "companyName", user.getCompany().getName() != null ? user.getCompany().getName() : "",
                 "createdAt", user.getCreatedAt(),
                 "modifiedAt", user.getModifiedAt()
         ));

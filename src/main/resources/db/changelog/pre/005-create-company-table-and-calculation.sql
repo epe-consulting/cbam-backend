@@ -9,6 +9,9 @@ CREATE TABLE companies (
 ALTER TABLE users
     ADD COLUMN company_id BIGINT NULL;
 
+ALTER TABLE users
+DROP COLUMN IF EXISTS company_name;
+
 CREATE INDEX idx_users_company_id ON users(company_id);
 
 ALTER TABLE users

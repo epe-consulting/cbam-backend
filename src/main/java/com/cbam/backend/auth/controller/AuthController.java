@@ -84,7 +84,7 @@ public class AuthController {
                 "username", user.getUsername(),
                 "email", user.getEmail(),
                 "role", "USER",
-                "companyName", user.getCompanyName() != null ? user.getCompanyName() : ""
+                "companyName", user.getCompany().getName() != null ? user.getCompany().getName() : ""
             ));
             
             return ResponseEntity.ok(response);
