@@ -217,6 +217,18 @@ Important Notes
 - Use `docker compose down -v` carefully — it **destroys the Postgres volume/data**
 - When running inside Docker Compose, DB host must be `postgres` (not `localhost`)
 
+
+# Emissions API – Endpoints & Access
+
+All endpoints below require **authenticated** users with role **ADMIN** or **USER**, unless otherwise stated.
+
+---
+
+## Visibility & creation rules (all resources)
+
+- **`created_by_user_id`**
+    - **NULL** = created by an admin → **all users** can see it; only **ADMIN** can delete it.
+    - **Set to a user** = created by that user → only **that user** and **ADMIN** can see it; only **that user** or **ADMIN** can delete it.
 ---
 
 Emissions API – Endpoints & Access
@@ -233,8 +245,8 @@ All endpoints below require **authenticated** users with role **ADMIN** or **USE
 - **ADMIN:** Sees all records; can create (as global, `created_by_user_id` NULL); can delete any.
 - **USER:** Sees (1) admin-created records (`created_by_user_id` NULL) and (2) their own creations; can create (as own, `created_by_user_id` = current user); can delete **only** records they created. If a record has no creator (NULL), USER cannot delete it (403).
 
-### 1. Denominator  
-**Base path:** `/denominators`
+
+### 1. Denominator
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
@@ -248,8 +260,8 @@ All endpoints below require **authenticated** users with role **ADMIN** or **USE
 
 **Read:** ADMIN sees all. USER sees admin-created (NULL) + their own.
 
-### 2. EmissionFactor  
-**Base path:** `/emission-factors`
+
+## 2. EmissionFactor
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
@@ -266,8 +278,9 @@ All endpoints below require **authenticated** users with role **ADMIN** or **USE
 
 **Read:** ADMIN sees all. USER sees admin-created (NULL) + their own.
 
-### 3. EmissionFactorType  
-**Base path:** `/emission-factor-types`
+---
+
+### 3. EmissionFactorType
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
@@ -281,8 +294,8 @@ All endpoints below require **authenticated** users with role **ADMIN** or **USE
 
 **Read:** ADMIN sees all. USER sees admin-created (NULL) + their own.
 
-### 4. EmissionFactorValue  
-**Base path:** `/emission-factor-values`
+
+### 4. EmissionFactorValue
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
@@ -298,8 +311,9 @@ All endpoints below require **authenticated** users with role **ADMIN** or **USE
 
 **Read:** ADMIN sees all. USER sees admin-created (NULL) + their own.
 
-### 5. Nominator  
-**Base path:** `/nominators`
+---
+
+### 5. Nominator
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
@@ -312,6 +326,8 @@ All endpoints below require **authenticated** users with role **ADMIN** or **USE
 **Delete:** ADMIN can delete any. USER can delete only nominators they created; if `created_by_user_id` is NULL, only ADMIN can delete (USER gets 403).
 
 **Read:** ADMIN sees all. USER sees admin-created (NULL) + their own.
+
+---
 
 ### Summary: Who can delete what
 

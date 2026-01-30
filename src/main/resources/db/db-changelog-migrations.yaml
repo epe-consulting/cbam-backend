@@ -60,6 +60,37 @@ databaseChangeLog:
             splitStatements: true
             stripComments: false
 
+  - changeSet:
+      id: pre-005-create-company-table-and-calculation
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/pre/005-create-company-table-and-calculation.sql
+            relativeToChangelogFile: false
+            splitStatements: false
+            stripComments: false
+
+  - changeSet:
+      id: pre-006-create-product-tables
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/pre/006-create-product-tables.sql
+            relativeToChangelogFile: false
+            splitStatements: false
+            stripComments: false
+
+
+#  - changeSet:
+#      id: pre-011-create-cbam-routes-and-sessions
+#      author: cbam
+#      changes:
+#        - sqlFile:
+#            path: db/changelog/pre/011-create-cbam-routes-and-sessions.sql
+#            relativeToChangelogFile: false
+#            splitStatements: false
+#            stripComments: false
+
 #  - changeSet:
 #      id: pre-002-seed-content
 #      author: cbam
