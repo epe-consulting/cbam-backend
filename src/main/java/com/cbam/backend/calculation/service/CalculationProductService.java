@@ -1,9 +1,13 @@
 package com.cbam.backend.calculation.service;
 
+import com.cbam.backend.calculation.persistence.entity.Calculation;
 import com.cbam.backend.calculation.persistence.entity.CalculationProduct;
 import com.cbam.backend.calculation.repository.CalculationProductRepository;
+import com.cbam.backend.calculation.repository.CalculationRepository;
 import com.cbam.backend.common.exceptions.NotFoundException;
 import com.cbam.backend.common.service.AbstractLoggingService;
+import com.cbam.backend.product_category.persistence.entity.ProductCategory;
+import com.cbam.backend.product_category.repository.ProductCategoryRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,6 +19,12 @@ public class CalculationProductService extends AbstractLoggingService {
 
     @Autowired
     private CalculationProductRepository calculationProductRepository;
+
+    @Autowired
+    private CalculationRepository calculationRepository;
+
+    @Autowired
+    private ProductCategoryRepository productCategoryRepository;
 
     @Transactional
     public CalculationProduct createOrUpdate(CalculationProduct calculationProduct) {
@@ -36,6 +46,14 @@ public class CalculationProductService extends AbstractLoggingService {
             log.warn("Create/update calculation product rejected: missing productCategory");
             throw new IllegalArgumentException("Product category is required");
         }
+
+        // Attach managed entities so we don't pass detached entities to persist
+        Long calculationId = calculationProduct.getCalculation().getId();
+        Long productCategoryId = calculationProduct.getProductCategory().getId();
+        Calculation calculation = calculationRepository.getReferenceById(calculationId);
+        ProductCategory productCategory = productCategoryRepository.getReferenceById(productCategoryId);
+        calculationProduct.setCalculation(calculation);
+        calculationProduct.setProductCategory(productCategory);
 
         CalculationProduct saved = calculationProductRepository.save(calculationProduct);
 

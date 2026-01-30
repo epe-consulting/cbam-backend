@@ -31,14 +31,7 @@ public class UserController {
             Map<String, Object> response = new HashMap<>();
             response.put("success", true);
             response.put("message", "User created successfully");
-            response.put("user", Map.of(
-                "id", user.getId(),
-                "username", user.getUsername(),
-                "email", user.getEmail(),
-                "companyName", user.getCompany().getName() != null ? user.getCompany().getName() : "",
-                "createdAt", user.getCreatedAt(),
-                "modifiedAt", user.getModifiedAt()
-            ));
+            response.put("user", toUserMap(user));
             
             return ResponseEntity.status(HttpStatus.CREATED).body(response);
         } catch (Exception e) {
@@ -61,14 +54,7 @@ public class UserController {
             response.put("count", users.size());
             response.put(
                     "users",
-                    users.stream().map(user -> Map.of(
-                            "id", user.getId(),
-                            "username", user.getUsername(),
-                            "email", user.getEmail(),
-                            "companyName", user.getCompany().getName() != null ? user.getCompany().getName() : "",
-                            "createdAt", user.getCreatedAt(),
-                            "modifiedAt", user.getModifiedAt()
-                    )).toList()
+                    users.stream().map(this::toUserMap).toList()
             );
 
             return ResponseEntity.ok(response);
@@ -108,14 +94,7 @@ public class UserController {
             User user = (User) userService.getById(id);
 
             response.put("success", true);
-            response.put("user", Map.of(
-                    "id", user.getId(),
-                    "username", user.getUsername(),
-                    "email", user.getEmail(),
-                    "companyName", user.getCompany().getName() != null ? user.getCompany().getName() : "",
-                    "createdAt", user.getCreatedAt(),
-                    "modifiedAt", user.getModifiedAt()
-            ));
+            response.put("user", toUserMap(user));
             return ResponseEntity.ok(response);
         } catch (Exception e) {
             response.put("success", false);
@@ -132,14 +111,7 @@ public class UserController {
             User user = (User) userService.getByEmail(email);
 
             response.put("success", true);
-            response.put("user", Map.of(
-                    "id", user.getId(),
-                    "username", user.getUsername(),
-                    "email", user.getEmail(),
-                    "companyName", user.getCompany().getName() != null ? user.getCompany().getName() : "",
-                    "createdAt", user.getCreatedAt(),
-                    "modifiedAt", user.getModifiedAt()
-            ));
+            response.put("user", toUserMap(user));
             return ResponseEntity.ok(response);
         } catch (Exception e) {
             response.put("success", false);
@@ -161,18 +133,22 @@ public class UserController {
         }
     }
 
-    private ResponseEntity<Map<String, Object>> getMapResponseEntity(@PathVariable String username, Map<String, Object> response) {
-        User user = userService.getUserByUsername(username);
+    private Map<String, Object> toUserMap(User user) {
+        Map<String, Object> map = new HashMap<>();
+        map.put("id", user.getId());
+        map.put("username", user.getUsername());
+        map.put("email", user.getEmail());
+        map.put("companyName", user.getCompany() != null && user.getCompany().getName() != null ? user.getCompany().getName() : "");
+        map.put("companyId", user.getCompanyId());
+        map.put("createdAt", user.getCreatedAt());
+        map.put("modifiedAt", user.getModifiedAt());
+        return map;
+    }
 
+    private ResponseEntity<Map<String, Object>> getMapResponseEntity(String username, Map<String, Object> response) {
+        User user = userService.getUserByUsername(username);
         response.put("success", true);
-        response.put("user", Map.of(
-                "id", user.getId(),
-                "username", user.getUsername(),
-                "email", user.getEmail(),
-                "companyName", user.getCompany().getName() != null ? user.getCompany().getName() : "",
-                "createdAt", user.getCreatedAt(),
-                "modifiedAt", user.getModifiedAt()
-        ));
+        response.put("user", toUserMap(user));
         return ResponseEntity.ok(response);
     }
 }
