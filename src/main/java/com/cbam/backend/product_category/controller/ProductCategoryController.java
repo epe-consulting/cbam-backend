@@ -44,7 +44,7 @@ public class ProductCategoryController {
     }
 
     @GetMapping("/all")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
     public ResponseEntity<Map<String, Object>> getAllOrdered() {
         try {
             List<ProductCategory> categories = productCategoryService.getAllOrdered();
