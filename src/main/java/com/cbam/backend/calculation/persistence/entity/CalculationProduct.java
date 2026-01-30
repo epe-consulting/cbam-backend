@@ -27,7 +27,7 @@ public class CalculationProduct {
     @Column(name = "calculation_id")
     private Long calculationId;
 
-    @OneToOne(fetch = FetchType.LAZY, optional = false)
+    @OneToOne(fetch = FetchType.EAGER, optional = false)
     @MapsId
     @JoinColumn(name = "calculation_id", nullable = false)
     private Calculation calculation;
@@ -35,7 +35,7 @@ public class CalculationProduct {
     @Column(name = "product_name", nullable = false)
     private String productName;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @ManyToOne(fetch = FetchType.EAGER, optional = false)
     @JoinColumn(name = "product_category_id", nullable = false)
     private ProductCategory productCategory;
 
