@@ -79,14 +79,15 @@ public class AuthController {
             Map<String, Object> response = new HashMap<>();
             response.put("success", true);
             response.put("token", token);
-            response.put("user", Map.of(
-                "id", user.getId(),
-                "username", user.getUsername(),
-                "email", user.getEmail(),
-                "role", "USER",
-                "companyName", user.getCompany().getName() != null ? user.getCompany().getName() : ""
-            ));
-            
+            Map<String, Object> userMap = new HashMap<>();
+            userMap.put("id", user.getId());
+            userMap.put("username", user.getUsername());
+            userMap.put("email", user.getEmail());
+            userMap.put("role", "USER");
+            userMap.put("companyName", user.getCompany() != null && user.getCompany().getName() != null ? user.getCompany().getName() : "");
+            userMap.put("companyId", user.getCompanyId());
+            response.put("user", userMap);
+
             return ResponseEntity.ok(response);
         } catch (Exception e) {
             Map<String, Object> errorResponse = new HashMap<>();

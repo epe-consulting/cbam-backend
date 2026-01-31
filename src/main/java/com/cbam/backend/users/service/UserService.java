@@ -2,6 +2,8 @@ package com.cbam.backend.users.service;
 
 import com.cbam.backend.common.exceptions.NotFoundException;
 import com.cbam.backend.common.service.AbstractLoggingService;
+import com.cbam.backend.company.persistence.entity.Companies;
+import com.cbam.backend.company.repository.CompaniesRepository;
 import web.dto.request.CreateUserRequest;
 import com.cbam.backend.users.persistence.entity.User;
 import com.cbam.backend.users.repository.UserRepository;
@@ -17,6 +19,9 @@ public class UserService extends AbstractLoggingService {
     
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private CompaniesRepository companiesRepository;
     
     @Autowired
     private PasswordEncoder passwordEncoder;
@@ -41,7 +46,11 @@ public class UserService extends AbstractLoggingService {
             user.setUsername(request.getUsername());
             user.setEmail(request.getEmail());
             user.setPassword(passwordEncoder.encode(request.getPassword()));
-            user.setCompanyId(request.getCompanyId());
+            if (request.getCompanyId() != null) {
+                Companies company = companiesRepository.findById(request.getCompanyId())
+                        .orElseThrow(() -> new RuntimeException("Company not found: " + request.getCompanyId()));
+                user.setCompany(company);
+            }
 
             return userRepository.save(user);
         } catch (Exception e) {
