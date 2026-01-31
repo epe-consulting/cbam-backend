@@ -1,4 +1,4 @@
-package com.cbam.backend.calculation.dto;
+package web.dto.response;
 
 import com.cbam.backend.calculation.persistence.entity.CalculationProduct;
 import lombok.AllArgsConstructor;

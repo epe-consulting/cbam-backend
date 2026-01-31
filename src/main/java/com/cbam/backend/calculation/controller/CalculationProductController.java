@@ -1,6 +1,6 @@
 package com.cbam.backend.calculation.controller;
 
-import com.cbam.backend.calculation.dto.CalculationProductResponse;
+import web.dto.response.CalculationProductResponse;
 import com.cbam.backend.calculation.persistence.entity.CalculationProduct;
 import com.cbam.backend.calculation.service.CalculationProductService;
 import jakarta.validation.Valid;
