@@ -34,7 +34,8 @@ public class User {
     @Column(name = "company_id", insertable = false, updatable = false)
     private Long companyId;
 
-    // users.company_id -> companies.id
+    // users.company_id -> companies.id (lazy; ignore in JSON to avoid LazyInitializationException and unnecessary nesting)
+    @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "company_id")
     private Companies company;
