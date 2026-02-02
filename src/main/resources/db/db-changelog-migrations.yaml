@@ -80,6 +80,15 @@ databaseChangeLog:
             splitStatements: false
             stripComments: false
 
+  - changeSet:
+      id: pre-007-questionnaire-tables
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/pre/007-questionnaire-tables.sql
+            relativeToChangelogFile: false
+            splitStatements: false
+            stripComments: false
 
 #  - changeSet:
 #      id: pre-011-create-cbam-routes-and-sessions
