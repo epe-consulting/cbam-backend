@@ -1,0 +1,112 @@
+package com.cbam.backend.calculation_answer.service;
+
+import com.cbam.backend.calculation_answer.persistence.entity.CalculationAnswer;
+import com.cbam.backend.calculation_answer.repository.CalculationAnswerRepository;
+import com.cbam.backend.common.exceptions.NotFoundException;
+import com.cbam.backend.common.service.AbstractLoggingService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+
+@Service
+public class CalculationAnswerService extends AbstractLoggingService {
+
+    @Autowired
+    private CalculationAnswerRepository calculationAnswerRepository;
+
+    /**
+     * Creates or updates the answer for the (calculation, question) pair.
+     * This matches the unique index: (calculation_id, question_id).
+     */
+    @Transactional
+    public CalculationAnswer upsert(CalculationAnswer answer) {
+        logStart("CalculationAnswerService#upsert");
+
+        if (answer == null) {
+            log.warn("Upsert calculation answer rejected: null payload");
+            throw new IllegalArgumentException("Calculation answer is required");
+        }
+        if (answer.getCalculation() == null || answer.getCalculation().getId() == null) {
+            log.warn("Upsert calculation answer rejected: missing calculation");
+            throw new IllegalArgumentException("Calculation is required");
+        }
+        if (answer.getQuestion() == null || answer.getQuestion().getId() == null) {
+            log.warn("Upsert calculation answer rejected: missing question");
+            throw new IllegalArgumentException("Question is required");
+        }
+        if (answer.getValueText() == null) {
+            log.warn("Upsert calculation answer rejected: null valueText calcId={} questionId={}",
+                    answer.getCalculation().getId(), answer.getQuestion().getId());
+            throw new IllegalArgumentException("valueText is required");
+        }
+
+        Long calculationId = answer.getCalculation().getId();
+        Long questionId = answer.getQuestion().getId();
+
+        CalculationAnswer saved = calculationAnswerRepository
+                .findByCalculation_IdAndQuestion_Id(calculationId, questionId)
+                .map(existing -> {
+                    existing.setValueText(answer.getValueText());
+                    return calculationAnswerRepository.save(existing);
+                })
+                .orElseGet(() -> calculationAnswerRepository.save(answer));
+
+        log.info("Calculation answer saved: id={} calcId={} questionId={}",
+                saved.getId(), calculationId, questionId);
+
+        logEnd("CalculationAnswerService#upsert");
+        return saved;
+    }
+
+    @Transactional(readOnly = true)
+    public CalculationAnswer getById(Long id) {
+        logStart("CalculationAnswerService#getById");
+        log.debug("Fetching calculation answer id={}", id);
+
+        CalculationAnswer a = calculationAnswerRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException("Calculation answer not found: " + id));
+
+        logEnd("CalculationAnswerService#getById");
+        return a;
+    }
+
+    @Transactional(readOnly = true)
+    public CalculationAnswer getByCalculationIdAndQuestionId(Long calculationId, Long questionId) {
+        logStart("CalculationAnswerService#getByCalculationIdAndQuestionId");
+        log.debug("Fetching calculation answer calcId={} questionId={}", calculationId, questionId);
+
+        CalculationAnswer a = calculationAnswerRepository.findByCalculation_IdAndQuestion_Id(calculationId, questionId)
+                .orElseThrow(() -> new NotFoundException(
+                        "Calculation answer not found for calcId=" + calculationId + " questionId=" + questionId
+                ));
+
+        logEnd("CalculationAnswerService#getByCalculationIdAndQuestionId");
+        return a;
+    }
+
+    @Transactional(readOnly = true)
+    public List<CalculationAnswer> getByCalculationId(Long calculationId) {
+        logStart("CalculationAnswerService#getByCalculationId");
+        log.debug("Fetching calculation answers calcId={}", calculationId);
+
+        List<CalculationAnswer> list = calculationAnswerRepository.findByCalculation_IdOrderByIdAsc(calculationId);
+        log.debug("Fetched calculation answers calcId={}: count={}", calculationId, list.size());
+
+        logEnd("CalculationAnswerService#getByCalculationId");
+        return list;
+    }
+
+    @Transactional(readOnly = true)
+    public List<CalculationAnswer> getByQuestionId(Long questionId) {
+        logStart("CalculationAnswerService#getByQuestionId");
+        log.debug("Fetching calculation answers questionId={}", questionId);
+
+        List<CalculationAnswer> list = calculationAnswerRepository.findByQuestion_IdOrderByIdAsc(questionId);
+        log.debug("Fetched calculation answers questionId={}: count={}", questionId, list.size());
+
+        logEnd("CalculationAnswerService#getByQuestionId");
+        return list;
+    }
+}
