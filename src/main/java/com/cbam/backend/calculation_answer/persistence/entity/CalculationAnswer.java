@@ -1,6 +1,7 @@
 package com.cbam.backend.calculation_answer.persistence.entity;
 
 import com.cbam.backend.calculation.persistence.entity.Calculation;
+import com.cbam.backend.emissions.persistence.entity.EmissionFactor;
 import com.cbam.backend.question.persistence.entity.Question;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
@@ -44,6 +45,15 @@ public class CalculationAnswer {
     // everything stored as string
     @Column(name = "value_text", nullable = false, columnDefinition = "TEXT")
     private String valueText;
+
+    /** Optional FK to emission_factors (e.g. selected fuel factor on fuel step). Set via emissionFactorId in API. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "emission_factor_id")
+    private EmissionFactor emissionFactor;
+
+    /** For API: client sends this; service resolves to emissionFactor before save. Not persisted. */
+    @Transient
+    private Long emissionFactorId;
 
     @Column(name = "created_at", nullable = false)
     private OffsetDateTime createdAt;
