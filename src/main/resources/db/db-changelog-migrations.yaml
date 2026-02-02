@@ -91,6 +91,20 @@ databaseChangeLog:
             stripComments: false
 
   - changeSet:
+      id: pre-008-question-type-tables
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/pre/008-question-type-tables.sql
+            relativeToChangelogFile: false
+            splitStatements: false
+            stripComments: false
+
+
+
+#            ------POST------
+
+  - changeSet:
       id: post-003-users-fix-sequence
       author: cbam
       changes:
@@ -120,6 +134,45 @@ databaseChangeLog:
             splitStatements: false
             stripComments: false
 
+  - changeSet:
+      id: post-006-question-data
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/006-question-data.sql
+            relativeToChangelogFile: false
+            splitStatements: false
+            stripComments: false
+
+  - changeSet:
+      id: post-007-question-data-1
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/007-question-data-1.sql
+            relativeToChangelogFile: false
+            splitStatements: false
+            stripComments: false
+
+  - changeSet:
+      id: post-008-question-data-2
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/008-question-data-2.sql
+            relativeToChangelogFile: false
+            splitStatements: false
+            stripComments: false
+
+#  - changeSet:
+#      id: post-009-question-data-3
+#      author: cbam
+#      changes:
+#        - sqlFile:
+#            path: db/changelog/post/content/009-question-data-3.sql
+#            relativeToChangelogFile: false
+#            splitStatements: false
+#            stripComments: false
 
 #  - changeSet:
 #      id: pre-011-create-cbam-routes-and-sessions
