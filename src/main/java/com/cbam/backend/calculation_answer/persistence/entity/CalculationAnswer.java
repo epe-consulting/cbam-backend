@@ -32,12 +32,12 @@ public class CalculationAnswer {
     private Long id;
 
     // calculation_id BIGINT NOT NULL REFERENCES calculation(id) ON DELETE CASCADE
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @ManyToOne(fetch = FetchType.EAGER, optional = false)
     @JoinColumn(name = "calculation_id", nullable = false)
     private Calculation calculation;
 
     // question_id BIGINT NOT NULL REFERENCES question(id) ON DELETE CASCADE
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @ManyToOne(fetch = FetchType.EAGER, optional = false)
     @JoinColumn(name = "question_id", nullable = false)
     private Question question;
 
