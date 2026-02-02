@@ -5,11 +5,15 @@ import com.cbam.backend.common.exceptions.NotFoundException;
 import com.cbam.backend.common.service.AbstractLoggingService;
 import com.cbam.backend.question.persistence.entity.Question;
 import com.cbam.backend.question.repository.QuestionRepository;
+import com.cbam.backend.question.repository.QuestionWithOptionRow;
+import web.dto.request.QuestionWithOptionsDto;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 @Service
 public class QuestionService extends AbstractLoggingService {
@@ -111,5 +115,49 @@ public class QuestionService extends AbstractLoggingService {
 
         logEnd("QuestionService#getByStepCode");
         return list;
+    }
+
+    @Transactional(readOnly = true)
+    public List<QuestionWithOptionsDto> getQuestionsWithOptionsByStepCode(String stepCode) {
+        logStart("QuestionService#getQuestionsWithOptionsByStepCode");
+
+        if (stepCode == null || stepCode.isBlank()) {
+            log.warn("Get questions with options rejected: blank stepCode");
+            throw new IllegalArgumentException("stepCode is required");
+        }
+
+        String normalizedStepCode = stepCode.trim().toUpperCase();
+        log.debug("Fetching questions with options stepCode={}", normalizedStepCode);
+
+        List<QuestionWithOptionRow> rows = questionRepository.findQuestionsWithOptionsByStepCode(normalizedStepCode);
+
+        Map<Long, QuestionWithOptionsDto> grouped = new LinkedHashMap<>();
+        for (QuestionWithOptionRow r : rows) {
+            QuestionWithOptionsDto q = grouped.computeIfAbsent(r.getId(), id -> {
+                QuestionWithOptionsDto dto = new QuestionWithOptionsDto();
+                dto.id = r.getId();
+                dto.code = r.getCode();
+                dto.label = r.getLabel();
+                dto.helpText = r.getHelpText();
+                dto.questionType = r.getQuestionType();
+                dto.sortOrder = r.getSortOrder();
+                return dto;
+            });
+
+            if (r.getOptionId() != null) {
+                QuestionWithOptionsDto.OptionDto opt = new QuestionWithOptionsDto.OptionDto();
+                opt.id = r.getOptionId();
+                opt.code = r.getOptionCode();
+                opt.label = r.getOptionLabel();
+                opt.sortOrder = r.getOptionSortOrder();
+                q.options.add(opt);
+            }
+        }
+
+        List<QuestionWithOptionsDto> result = List.copyOf(grouped.values());
+        log.debug("Fetched questions with options stepCode={} count={}", normalizedStepCode, result.size());
+
+        logEnd("QuestionService#getQuestionsWithOptionsByStepCode");
+        return result;
     }
 }

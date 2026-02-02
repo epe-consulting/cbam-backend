@@ -10,6 +10,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+import web.dto.request.QuestionWithOptionsDto;
 
 import java.util.HashMap;
 import java.util.List;
@@ -119,5 +120,18 @@ public class QuestionController {
             error.put("message", e.getMessage());
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
         }
+    }
+
+    @GetMapping("/with-options")
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
+    public ResponseEntity<Map<String, Object>> getByStepWithOptions(@RequestParam @NotBlank String stepCode) {
+        List<QuestionWithOptionsDto> list = questionService.getQuestionsWithOptionsByStepCode(stepCode);
+
+        Map<String, Object> response = new HashMap<>();
+        response.put("success", true);
+        response.put("count", list.size());
+        response.put("questions", list);
+
+        return ResponseEntity.ok(response);
     }
 }
