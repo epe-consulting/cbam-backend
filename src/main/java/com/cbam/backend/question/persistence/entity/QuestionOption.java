@@ -1,6 +1,6 @@
 package com.cbam.backend.question.persistence.entity;
 
-
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -26,6 +26,7 @@ public class QuestionOption {
     private Long id;
 
     // question_id BIGINT NOT NULL REFERENCES question(id) ON DELETE CASCADE
+    @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "question_id", nullable = false)
     private Question question;

@@ -164,6 +164,16 @@ databaseChangeLog:
             splitStatements: false
             stripComments: false
 
+  - changeSet:
+      id: post-010-defra-emission-factors-2025
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/010-defra-emission-factors-2025.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
 #  - changeSet:
 #      id: post-009-question-data-3
 #      author: cbam
