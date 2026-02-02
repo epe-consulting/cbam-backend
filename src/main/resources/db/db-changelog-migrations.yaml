@@ -90,6 +90,37 @@ databaseChangeLog:
             splitStatements: false
             stripComments: false
 
+  - changeSet:
+      id: post-003-users-fix-sequence
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/003-users-fix-sequence.sql
+            relativeToChangelogFile: false
+            splitStatements: false
+            stripComments: false
+
+  - changeSet:
+      id: post-004-seed-cbam-test-company
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/004-seed-cbam-test-company.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: post-005-admin-fix-sequence
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/005-admin-fix-sequence.sql
+            relativeToChangelogFile: false
+            splitStatements: false
+            stripComments: false
+
+
 #  - changeSet:
 #      id: pre-011-create-cbam-routes-and-sessions
 #      author: cbam

@@ -3,8 +3,14 @@ package com.cbam.backend.calculation.service;
 import com.cbam.backend.calculation.persistence.entity.Calculation;
 import com.cbam.backend.calculation.repository.CalculationRepository;
 import com.cbam.backend.common.exceptions.NotFoundException;
+import com.cbam.backend.common.exceptions.UnauthorizedException;
 import com.cbam.backend.common.service.AbstractLoggingService;
+import com.cbam.backend.users.persistence.entity.User;
+import com.cbam.backend.users.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -15,6 +21,9 @@ public class CalculationService extends AbstractLoggingService {
 
     @Autowired
     private CalculationRepository calculationRepository;
+
+    @Autowired
+    private UserService userService;
 
     @Transactional
     public Calculation create(Calculation calculation) {
@@ -88,6 +97,32 @@ public class CalculationService extends AbstractLoggingService {
         log.debug("Fetched calculations by createdByUserId={}: count={}", userId, list.size());
 
         logEnd("CalculationService#getByCreatedByUserId");
+        return list;
+    }
+
+    /**
+     * Returns calculations created by the given user, only if the current authenticated user
+     * is that user or an admin. Otherwise throws AccessDeniedException or UnauthorizedException.
+     */
+    @Transactional(readOnly = true)
+    public List<Calculation> getByCreatedByUserIdForCurrentUser(Long userId) {
+        logStart("CalculationService#getByCreatedByUserIdForCurrentUser");
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || auth.getName() == null) {
+            log.warn("getByCreatedByUserIdForCurrentUser: not authenticated");
+            throw new UnauthorizedException("Not authenticated");
+        }
+        boolean isAdmin = auth.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+        if (!isAdmin) {
+            User currentUser = (User) userService.getUserByUsername(auth.getName());
+            if (currentUser == null || !userId.equals(currentUser.getId())) {
+                log.warn("getByCreatedByUserIdForCurrentUser: user {} attempted to access calculations for userId={}", auth.getName(), userId);
+                throw new AccessDeniedException("You can only view your own calculations");
+            }
+        }
+        List<Calculation> list = getByCreatedByUserId(userId);
+        logEnd("CalculationService#getByCreatedByUserIdForCurrentUser");
         return list;
     }
 

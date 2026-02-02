@@ -2,10 +2,13 @@ package com.cbam.backend.calculation.controller;
 
 import com.cbam.backend.calculation.persistence.entity.Calculation;
 import com.cbam.backend.calculation.service.CalculationService;
+import com.cbam.backend.common.exceptions.ApiException;
+import web.dto.response.CalculationResponse;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
@@ -105,14 +108,25 @@ public class CalculationController {
     @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
     public ResponseEntity<Map<String, Object>> getByCreatedByUserId(@PathVariable Long userId) {
         try {
-            List<Calculation> calculations = calculationService.getByCreatedByUserId(userId);
+            List<Calculation> calculations = calculationService.getByCreatedByUserIdForCurrentUser(userId);
+            List<CalculationResponse> list = calculations.stream().map(CalculationResponse::from).toList();
 
             Map<String, Object> response = new HashMap<>();
             response.put("success", true);
-            response.put("count", calculations.size());
-            response.put("calculations", calculations);
+            response.put("count", list.size());
+            response.put("calculations", list);
 
             return ResponseEntity.ok(response);
+        } catch (AccessDeniedException e) {
+            Map<String, Object> errorResponse = new HashMap<>();
+            errorResponse.put("success", false);
+            errorResponse.put("message", e.getMessage());
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(errorResponse);
+        } catch (ApiException e) {
+            Map<String, Object> errorResponse = new HashMap<>();
+            errorResponse.put("success", false);
+            errorResponse.put("message", e.getMessage());
+            return ResponseEntity.status(e.getStatus()).body(errorResponse);
         } catch (RuntimeException e) {
             Map<String, Object> errorResponse = new HashMap<>();
             errorResponse.put("success", false);

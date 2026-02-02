@@ -1,5 +1,6 @@
 package com.cbam.backend.calculation.controller;
 
+import web.dto.response.CalculationProductResponse;
 import com.cbam.backend.calculation.persistence.entity.CalculationProduct;
 import com.cbam.backend.calculation.service.CalculationProductService;
 import jakarta.validation.Valid;
@@ -32,7 +33,7 @@ public class CalculationProductController {
             Map<String, Object> response = new HashMap<>();
             response.put("success", true);
             response.put("message", "Calculation product saved successfully");
-            response.put("calculationProduct", saved);
+            response.put("calculationProduct", CalculationProductResponse.from(saved));
 
             return ResponseEntity.status(HttpStatus.CREATED).body(response);
         } catch (RuntimeException e) {
@@ -51,7 +52,7 @@ public class CalculationProductController {
 
             Map<String, Object> response = new HashMap<>();
             response.put("success", true);
-            response.put("calculationProduct", cp);
+            response.put("calculationProduct", CalculationProductResponse.from(cp));
 
             return ResponseEntity.ok(response);
         } catch (RuntimeException e) {
@@ -71,7 +72,7 @@ public class CalculationProductController {
             Map<String, Object> response = new HashMap<>();
             response.put("success", true);
             response.put("count", list.size());
-            response.put("calculationProducts", list);
+            response.put("calculationProducts", list.stream().map(CalculationProductResponse::from).toList());
 
             return ResponseEntity.ok(response);
         } catch (RuntimeException e) {
@@ -91,7 +92,7 @@ public class CalculationProductController {
             Map<String, Object> response = new HashMap<>();
             response.put("success", true);
             response.put("count", list.size());
-            response.put("calculationProducts", list);
+            response.put("calculationProducts", list.stream().map(CalculationProductResponse::from).toList());
 
             return ResponseEntity.ok(response);
         } catch (RuntimeException e) {
@@ -111,7 +112,7 @@ public class CalculationProductController {
             Map<String, Object> response = new HashMap<>();
             response.put("success", true);
             response.put("count", list.size());
-            response.put("calculationProducts", list);
+            response.put("calculationProducts", list.stream().map(CalculationProductResponse::from).toList());
 
             return ResponseEntity.ok(response);
         } catch (RuntimeException e) {

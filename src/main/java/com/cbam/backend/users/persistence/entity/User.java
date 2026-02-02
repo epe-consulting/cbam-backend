@@ -1,6 +1,7 @@
 package com.cbam.backend.users.persistence.entity;
 
 import com.cbam.backend.company.persistence.entity.Companies;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -25,6 +26,7 @@ public class User {
     @Column(nullable = false, unique = true)
     private String email;
 
+    @JsonIgnore
     @Column(nullable = false, length = 255)
     private String password;
 
@@ -32,7 +34,8 @@ public class User {
     @Column(name = "company_id", insertable = false, updatable = false)
     private Long companyId;
 
-    // users.company_id -> companies.id
+    // users.company_id -> companies.id (lazy; ignore in JSON to avoid LazyInitializationException and unnecessary nesting)
+    @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "company_id")
     private Companies company;

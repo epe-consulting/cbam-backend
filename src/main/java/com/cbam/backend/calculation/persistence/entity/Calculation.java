@@ -23,12 +23,12 @@ public class Calculation {
     private Long id;
 
     // company_id BIGINT NOT NULL REFERENCES companies(id)
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @ManyToOne(fetch = FetchType.EAGER, optional = false)
     @JoinColumn(name = "company_id", nullable = false)
     private Companies company;
 
     // created_by_user_id BIGINT NOT NULL REFERENCES users(id)
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @ManyToOne(fetch = FetchType.EAGER, optional = false)
     @JoinColumn(name = "created_by_user_id", nullable = false)
     private User createdByUser;
 
