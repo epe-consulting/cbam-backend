@@ -2,6 +2,8 @@ package com.cbam.backend.calculation_answer.repository;
 
 import com.cbam.backend.calculation_answer.persistence.entity.CalculationAnswer;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -14,7 +16,9 @@ public interface CalculationAnswerRepository extends JpaRepository<CalculationAn
 
     boolean existsByCalculation_IdAndQuestion_Id(Long calculationId, Long questionId);
 
-    List<CalculationAnswer> findByCalculation_IdOrderByIdAsc(Long calculationId);
+    @Query("SELECT c FROM CalculationAnswer c WHERE c.calculation.id = :calculationId ORDER BY c.id ASC")
+    List<CalculationAnswer> findByCalculation_IdOrderByIdAsc(@Param("calculationId") Long calculationId);
 
-    List<CalculationAnswer> findByQuestion_IdOrderByIdAsc(Long questionId);
+    @Query("SELECT c FROM CalculationAnswer c WHERE c.question.id = :questionId ORDER BY c.id ASC")
+    List<CalculationAnswer> findByQuestion_IdOrderByIdAsc(@Param("questionId") Long questionId);
 }

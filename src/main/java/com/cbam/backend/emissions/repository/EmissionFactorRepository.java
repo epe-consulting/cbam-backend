@@ -20,7 +20,8 @@ public interface EmissionFactorRepository extends JpaRepository<EmissionFactor, 
 
     List<EmissionFactor> findByEmissionFactorName(String emissionFactorName);
 
-    List<EmissionFactor> findByCreatedByUserIsNullOrCreatedByUser_IdOrderById(Long userId);
+    @Query("SELECT e FROM EmissionFactor e WHERE e.createdByUser IS NULL OR e.createdByUser.id = :userId ORDER BY e.id")
+    List<EmissionFactor> findByCreatedByUserIsNullOrCreatedByUser_IdOrderById(@Param("userId") Long userId);
 
     List<EmissionFactor> findBySectorAndCreatedByUserIsNullOrCreatedByUser_Id(String sector, Long userId);
 

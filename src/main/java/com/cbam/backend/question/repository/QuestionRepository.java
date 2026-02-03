@@ -16,8 +16,10 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
 
     boolean existsByCode(String code);
 
-    List<Question> findByStepCodeOrderBySortOrderAsc(String stepCode);
+    @Query("SELECT q FROM Question q WHERE q.stepCode = :stepCode ORDER BY q.sortOrder ASC")
+    List<Question> findByStepCodeOrderBySortOrderAsc(@Param("stepCode") String stepCode);
 
+    @Query("SELECT q FROM Question q ORDER BY q.stepCode ASC, q.sortOrder ASC")
     List<Question> findAllByOrderByStepCodeAscSortOrderAsc();
 
     @Query(value = """

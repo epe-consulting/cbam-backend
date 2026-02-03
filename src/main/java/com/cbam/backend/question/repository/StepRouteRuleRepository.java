@@ -2,6 +2,8 @@ package com.cbam.backend.question.repository;
 
 import com.cbam.backend.question.persistence.entity.StepRouteRule;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -9,13 +11,18 @@ import java.util.List;
 @Repository
 public interface StepRouteRuleRepository extends JpaRepository<StepRouteRule, Long> {
 
-    List<StepRouteRule> findByFromStepCodeOrderByPriorityAsc(String fromStepCode);
+    @Query("SELECT s FROM StepRouteRule s WHERE s.fromStepCode = :fromStepCode ORDER BY s.priority ASC")
+    List<StepRouteRule> findByFromStepCodeOrderByPriorityAsc(@Param("fromStepCode") String fromStepCode);
 
-    List<StepRouteRule> findByFromStepCodeAndQuestion_IdOrderByPriorityAsc(String fromStepCode, Long questionId);
+    @Query("SELECT s FROM StepRouteRule s WHERE s.fromStepCode = :fromStepCode AND s.question.id = :questionId ORDER BY s.priority ASC")
+    List<StepRouteRule> findByFromStepCodeAndQuestion_IdOrderByPriorityAsc(@Param("fromStepCode") String fromStepCode, @Param("questionId") Long questionId);
 
-    List<StepRouteRule> findByQuestion_IdOrderByPriorityAsc(Long questionId);
+    @Query("SELECT s FROM StepRouteRule s WHERE s.question.id = :questionId ORDER BY s.priority ASC")
+    List<StepRouteRule> findByQuestion_IdOrderByPriorityAsc(@Param("questionId") Long questionId);
 
-    List<StepRouteRule> findByFromStepCodeAndSelectedOption_IdOrderByPriorityAsc(String fromStepCode, Long selectedOptionId);
+    @Query("SELECT s FROM StepRouteRule s WHERE s.fromStepCode = :fromStepCode AND s.selectedOption.id = :selectedOptionId ORDER BY s.priority ASC")
+    List<StepRouteRule> findByFromStepCodeAndSelectedOption_IdOrderByPriorityAsc(@Param("fromStepCode") String fromStepCode, @Param("selectedOptionId") Long selectedOptionId);
 
-    List<StepRouteRule> findByFromStepCodeAndValueTextEqualsOrderByPriorityAsc(String fromStepCode, String valueTextEquals);
+    @Query("SELECT s FROM StepRouteRule s WHERE s.fromStepCode = :fromStepCode AND s.valueTextEquals = :valueTextEquals ORDER BY s.priority ASC")
+    List<StepRouteRule> findByFromStepCodeAndValueTextEqualsOrderByPriorityAsc(@Param("fromStepCode") String fromStepCode, @Param("valueTextEquals") String valueTextEquals);
 }
