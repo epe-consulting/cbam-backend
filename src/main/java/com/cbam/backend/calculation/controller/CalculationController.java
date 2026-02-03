@@ -69,13 +69,18 @@ public class CalculationController {
     @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
     public ResponseEntity<Map<String, Object>> getById(@PathVariable Long id) {
         try {
-            Calculation calculation = calculationService.getById(id);
+            Calculation calculation = calculationService.getByIdForCurrentUser(id);
 
             Map<String, Object> response = new HashMap<>();
             response.put("success", true);
             response.put("calculation", calculation);
 
             return ResponseEntity.ok(response);
+        } catch (AccessDeniedException e) {
+            Map<String, Object> errorResponse = new HashMap<>();
+            errorResponse.put("success", false);
+            errorResponse.put("message", e.getMessage());
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(errorResponse);
         } catch (RuntimeException e) {
             Map<String, Object> errorResponse = new HashMap<>();
             errorResponse.put("success", false);
@@ -88,12 +93,13 @@ public class CalculationController {
     @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
     public ResponseEntity<Map<String, Object>> getByCompanyId(@PathVariable Long companyId) {
         try {
-            List<Calculation> calculations = calculationService.getByCompanyId(companyId);
+            List<Calculation> calculations = calculationService.getByCompanyIdForCurrentUser(companyId);
+            List<CalculationResponse> list = calculations.stream().map(CalculationResponse::from).toList();
 
             Map<String, Object> response = new HashMap<>();
             response.put("success", true);
-            response.put("count", calculations.size());
-            response.put("calculations", calculations);
+            response.put("count", list.size());
+            response.put("calculations", list);
 
             return ResponseEntity.ok(response);
         } catch (RuntimeException e) {

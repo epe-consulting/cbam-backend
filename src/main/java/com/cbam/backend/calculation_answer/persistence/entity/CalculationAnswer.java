@@ -3,6 +3,8 @@ package com.cbam.backend.calculation_answer.persistence.entity;
 import com.cbam.backend.calculation.persistence.entity.Calculation;
 import com.cbam.backend.question.persistence.entity.Question;
 import com.cbam.backend.question.persistence.entity.QuestionOption;
+import com.cbam.backend.emissions.persistence.entity.EmissionFactor;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -48,6 +50,16 @@ public class CalculationAnswer {
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "selected_option_id")
     private QuestionOption selectedOption;
+
+    /** Optional FK to emission_factors (e.g. selected fuel factor on fuel step). Set via emissionFactorId in API. Not serialized to avoid LazyInitializationException. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "emission_factor_id")
+    @JsonIgnore
+    private EmissionFactor emissionFactor;
+
+    /** For API: client sends this; service resolves to emissionFactor before save. Not persisted. */
+    @Transient
+    private Long emissionFactorId;
 
     @Column(name = "created_at", nullable = false)
     private OffsetDateTime createdAt;
