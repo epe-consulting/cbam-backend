@@ -7,6 +7,7 @@ public interface QuestionWithOptionRow {
     String getHelpText();
     String getQuestionType();
     Integer getSortOrder();
+    Boolean getIsRouting();
 
     Long getOptionId();
     String getOptionCode();

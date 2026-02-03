@@ -100,6 +100,16 @@ databaseChangeLog:
             splitStatements: false
             stripComments: false
 
+  - changeSet:
+      id: pre-009-create-index
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/pre/009-create-index-and-condition.sql
+            relativeToChangelogFile: false
+            splitStatements: false
+            stripComments: false
+
 
 
 #            ------POST------

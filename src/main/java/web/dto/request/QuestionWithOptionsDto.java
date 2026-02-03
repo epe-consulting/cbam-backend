@@ -10,6 +10,7 @@ public class QuestionWithOptionsDto {
     public String helpText;
     public String questionType;
     public Integer sortOrder;
+    public Boolean isRouting;
     public List<OptionDto> options = new ArrayList<>();
 
     public static class OptionDto {

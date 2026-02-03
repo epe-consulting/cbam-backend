@@ -50,9 +50,18 @@ public class QuestionService extends AbstractLoggingService {
             throw new ConflictException("Question code already exists: " + normalizedCode);
         }
 
+        if (question.getIsRouting() == null) {
+            question.setIsRouting(false);
+        }
+
         Question saved = questionRepository.save(question);
-        log.info("Question created: id={} code={} type={} stepCode={} sortOrder={}",
-                saved.getId(), saved.getCode(), saved.getQuestionType(), saved.getStepCode(), saved.getSortOrder());
+        log.info("Question created: id={} code={} type={} stepCode={} sortOrder={} isRouting={}",
+                saved.getId(),
+                saved.getCode(),
+                saved.getQuestionType(),
+                saved.getStepCode(),
+                saved.getSortOrder(),
+                saved.getIsRouting());
 
         logEnd("QuestionService#create");
         return saved;
@@ -141,6 +150,7 @@ public class QuestionService extends AbstractLoggingService {
                 dto.helpText = r.getHelpText();
                 dto.questionType = r.getQuestionType();
                 dto.sortOrder = r.getSortOrder();
+                dto.isRouting = r.getIsRouting();
                 return dto;
             });
 

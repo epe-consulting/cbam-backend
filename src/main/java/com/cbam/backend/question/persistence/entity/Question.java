@@ -43,6 +43,9 @@ public class Question {
     @Column(name = "sort_order", nullable = false)
     private Integer sortOrder = 0;
 
+    @Column(name = "is_routing", nullable = false)
+    private Boolean isRouting = false;
+
     @Column(name = "created_at", nullable = false)
     private OffsetDateTime createdAt;
 
@@ -56,6 +59,9 @@ public class Question {
         }
         if (sortOrder == null) {
             sortOrder = 0;
+        }
+        if (isRouting == null) {
+            isRouting = false;
         }
     }
 
