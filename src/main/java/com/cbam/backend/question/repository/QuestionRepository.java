@@ -28,6 +28,7 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
             q.help_text AS helpText,
             q.question_type AS questionType,
             q.sort_order AS sortOrder,
+            q.is_routing AS isRouting,
             o.id AS optionId,
             o.code AS optionCode,
             o.label AS optionLabel,

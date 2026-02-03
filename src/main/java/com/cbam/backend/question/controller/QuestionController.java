@@ -4,6 +4,7 @@ import com.cbam.backend.question.persistence.entity.Question;
 import com.cbam.backend.question.service.QuestionService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -131,6 +132,24 @@ public class QuestionController {
         response.put("success", true);
         response.put("count", list.size());
         response.put("questions", list);
+
+        return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/next-step")
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
+    public ResponseEntity<Map<String, Object>> getNextStep(
+            @RequestParam @NotNull Long calculationId,
+            @RequestParam @NotBlank String fromStepCode
+    ) {
+        QuestionService.NextStepResult next = questionService.resolveNextStepWithQuestions(calculationId, fromStepCode);
+
+        Map<String, Object> response = new HashMap<>();
+        response.put("success", true);
+        response.put("fromStepCode", next.fromStepCode);
+        response.put("toStepCode", next.toStepCode);
+        response.put("count", next.questions.size());
+        response.put("questions", next.questions);
 
         return ResponseEntity.ok(response);
     }
