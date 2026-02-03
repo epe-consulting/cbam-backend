@@ -3,6 +3,8 @@ package com.cbam.backend.calculation_answer.service;
 import com.cbam.backend.calculation_answer.persistence.entity.CalculationAnswer;
 import com.cbam.backend.calculation_answer.repository.CalculationAnswerRepository;
 import com.cbam.backend.common.exceptions.NotFoundException;
+import com.cbam.backend.emissions.persistence.entity.EmissionFactor;
+import com.cbam.backend.emissions.repository.EmissionFactorRepository;
 import com.cbam.backend.common.service.AbstractLoggingService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -15,6 +17,9 @@ public class CalculationAnswerService extends AbstractLoggingService {
 
     @Autowired
     private CalculationAnswerRepository calculationAnswerRepository;
+
+    @Autowired
+    private EmissionFactorRepository emissionFactorRepository;
 
     /**
      * Creates or updates the answer for the (calculation, question) pair.
@@ -45,10 +50,21 @@ public class CalculationAnswerService extends AbstractLoggingService {
         Long calculationId = answer.getCalculation().getId();
         Long questionId = answer.getQuestion().getId();
 
+        // Resolve emission_factor_id from API payload to entity reference for persistence
+        if (answer.getEmissionFactorId() != null) {
+            EmissionFactor ref = emissionFactorRepository.getReferenceById(answer.getEmissionFactorId());
+            answer.setEmissionFactor(ref);
+        }
+
         CalculationAnswer saved = calculationAnswerRepository
                 .findByCalculation_IdAndQuestion_Id(calculationId, questionId)
                 .map(existing -> {
                     existing.setValueText(answer.getValueText());
+                    if (answer.getEmissionFactorId() != null) {
+                        existing.setEmissionFactor(emissionFactorRepository.getReferenceById(answer.getEmissionFactorId()));
+                    } else {
+                        existing.setEmissionFactor(null);
+                    }
                     return calculationAnswerRepository.save(existing);
                 })
                 .orElseGet(() -> calculationAnswerRepository.save(answer));
