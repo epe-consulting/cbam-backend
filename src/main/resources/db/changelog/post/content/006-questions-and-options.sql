@@ -1,6 +1,405 @@
--- Defra UK Conversion factors 2025: load raw data into temp table, then insert into normalized tables via JOINs.
-DROP TABLE IF EXISTS fuel_type;
+-- ========== Consolidated migration: 006–020 ==========
+--
+-- =============================================================================
+-- FROM: 006-question-data.sql
+-- =============================================================================
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES (
+           'ALU_ANODES_QTY',
+           'Kolika je količina potrošenih anoda?',
+           'Unesite količinu u tonama (tonnes)',
+           'ALU_ANODES_INPUT',
+           'VALUE',
+           1
+       );
 
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES (
+           'ALU_ANODES_UNIT',
+           'Jedinica',
+           NULL,
+           'ALU_ANODES_INPUT',
+           'SINGLE_CHOICE',
+           2
+       );
+
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'TONNES', 'tonnes', 1
+FROM question q
+WHERE q.code = 'ALU_ANODES_UNIT';
+
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'KG', 'kg', 2
+FROM question q
+WHERE q.code = 'ALU_ANODES_UNIT';
+
+
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES (
+           'ALU_HAS_CARBON_PERCENT',
+           'Da li imaš podatak o procentu (%) ugljika u anodama?',
+           NULL,
+           'ALU_ANODES_INPUT',
+           'SINGLE_CHOICE',
+           3
+       );
+
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'YES', 'Da', 1
+FROM question q
+WHERE q.code = 'ALU_HAS_CARBON_PERCENT';
+
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'NO', 'Ne', 2
+FROM question q
+WHERE q.code = 'ALU_HAS_CARBON_PERCENT';
+
+
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES (
+           'ALU_PRODUCT_TYPE',
+           'Koji tip aluminijskog proizvoda?',
+           'Odaberite jednu opciju:',
+           'ALU_PRODUCT_TYPE',
+           'SINGLE_CHOICE',
+           1
+       );
+
+
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'WIRE_7605', 'Žica (7605)', 1
+FROM question q
+WHERE q.code = 'ALU_PRODUCT_TYPE';
+
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'PLATES_7606', 'Limovi (7606)', 2
+FROM question q
+WHERE q.code = 'ALU_PRODUCT_TYPE';
+
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'FOIL_7607', 'Folije (7607)', 3
+FROM question q
+WHERE q.code = 'ALU_PRODUCT_TYPE';
+
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'PROFILES_7610', 'Profili / šine / konstrukcije (7610...)', 4
+FROM question q
+WHERE q.code = 'ALU_PRODUCT_TYPE';
+
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'TUBES_FITTINGS_7608_7609', 'Cijevi / fitinzi (7608, 7609)', 5
+FROM question q
+WHERE q.code = 'ALU_PRODUCT_TYPE';
+
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'OTHER_7616', 'Drugi aluminijski artikli (7616)', 6
+FROM question q
+WHERE q.code = 'ALU_PRODUCT_TYPE';
+--
+-- =============================================================================
+-- FROM: 007-question-data-1.sql
+-- =============================================================================
+-- Q1: šta importer prijavljuje
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES (
+           'ALU_DECLARATION_PRODUCT',
+           'Šta uvoznik/importer prijavljuje? (koji CBAM proizvod)',
+           'Odaberite jednu opciju:',
+           'ALU_DECLARATION',
+           'SINGLE_CHOICE',
+           1
+       )
+    ON CONFLICT (code) DO UPDATE
+                              SET label = EXCLUDED.label,
+                              help_text = EXCLUDED.help_text,
+                              step_code = EXCLUDED.step_code,
+                              question_type = EXCLUDED.question_type,
+                              sort_order = EXCLUDED.sort_order;
+
+-- Opcije za Q1
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'UNWROUGHT_CN7601', 'Unwrought aluminium (CN 7601...) – ingoti, blokovi, gredice', 1
+FROM question q
+WHERE q.code = 'ALU_DECLARATION_PRODUCT'
+    ON CONFLICT (question_id, code) DO UPDATE
+                                           SET label = EXCLUDED.label,
+                                           sort_order = EXCLUDED.sort_order;
+
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'ALU_PRODUCTS', 'Aluminium products (žica, limovi, folije, profili, cijevi itd.)', 2
+FROM question q
+WHERE q.code = 'ALU_DECLARATION_PRODUCT'
+    ON CONFLICT (question_id, code) DO UPDATE
+                                           SET label = EXCLUDED.label,
+                                           sort_order = EXCLUDED.sort_order;
+
+
+-- Q2: proizvodni metod (unwrought)
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES (
+           'ALU_UNWROUGHT_PRODUCTION_METHOD',
+           'Kako je proizveden taj unwrought aluminij (većina emisija se tu dešava)?',
+           'Odaberite jednu opciju:',
+           'ALU_UNWROUGHT',
+           'SINGLE_CHOICE',
+           1
+       )
+    ON CONFLICT (code) DO UPDATE
+                              SET label = EXCLUDED.label,
+                              help_text = EXCLUDED.help_text,
+                              step_code = EXCLUDED.step_code,
+                              question_type = EXCLUDED.question_type,
+                              sort_order = EXCLUDED.sort_order;
+
+-- Opcije za Q2
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'PRIMARY', 'Primarni aluminij (elektroliza alumine)', 1
+FROM question q
+WHERE q.code = 'ALU_UNWROUGHT_PRODUCTION_METHOD'
+    ON CONFLICT (question_id, code) DO UPDATE
+                                           SET label = EXCLUDED.label,
+                                           sort_order = EXCLUDED.sort_order;
+
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'SECONDARY', 'Sekundarni aluminij (topenje/reciklaža otpada/scrap)', 2
+FROM question q
+WHERE q.code = 'ALU_UNWROUGHT_PRODUCTION_METHOD'
+    ON CONFLICT (question_id, code) DO UPDATE
+                                           SET label = EXCLUDED.label,
+                                           sort_order = EXCLUDED.sort_order;
+
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'BOTH', 'Oba', 3
+FROM question q
+WHERE q.code = 'ALU_UNWROUGHT_PRODUCTION_METHOD'
+    ON CONFLICT (question_id, code) DO UPDATE
+                                           SET label = EXCLUDED.label,
+                                           sort_order = EXCLUDED.sort_order;
+--
+-- =============================================================================
+-- FROM: 008-question-data-2.sql
+-- =============================================================================
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES
+    ('ALU_DATA_AVAILABILITY', 'Kakve podatke korisnik ima?', 'Odaberite jednu opciju:', 'ALU_DATA', 'SINGLE_CHOICE', 1)
+    ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, v.code, v.label, v.sort_order
+FROM question q
+         JOIN (VALUES
+                   ('HAS_REAL_INPUTS', 'Imam stvarne podatke o gorivima, anoda, električnoj energiji itd.', 1),
+                   ('HAS_EMISSIONS_ONLY', 'Nemam detalje, ali imam već izračunate emisije (npr. iz lokalnog ETS-a ili interne MRV šeme)', 2)
+) AS v(code, label, sort_order)
+              ON TRUE
+WHERE q.code = 'ALU_DATA_AVAILABILITY'
+    ON CONFLICT (question_id, code) DO NOTHING;
+
+
+-- Vrsta goriva (dropdown)
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES
+    ('FUEL_TYPE', 'Vrsta goriva', NULL, 'FUEL_INPUT', 'SINGLE_CHOICE', 1)
+    ON CONFLICT (code) DO NOTHING;
+-- Options for fuel type come from emission_factors lookups (sector/subsector/name/denominator), not question_option.
+
+-- Količina (unos vrijednosti)
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES
+    ('FUEL_QTY', 'Količina', NULL, 'FUEL_INPUT', 'VALUE', 2)
+    ON CONFLICT (code) DO NOTHING;
+
+
+-- Jedinica
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES
+    ('FUEL_UNIT', 'Jedinica', NULL, 'FUEL_INPUT', 'VALUE', 3)
+    ON CONFLICT (code) DO NOTHING;
+--
+-- =============================================================================
+-- FROM: 009-question-data-3.sql
+-- =============================================================================
+-- 4) Anode: količina (VALUE) + ima li procenat ugljika (YES/NO) + procenat (VALUE ako YES)
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES
+    (
+        'ALU_ANODES_QTY',
+        'Kolika je količina potrošenih anoda?',
+        'Unesite količinu u tonama (tonnes).',
+        'ALU_ANODES',
+        'VALUE',
+        1
+    )
+    ON CONFLICT (code) DO NOTHING;
+
+-- Polje koje se otvara kad je odgovor YES
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES
+    (
+        'ALU_ANODE_CARBON_PERCENT',
+        'Procenat ugljika (%)',
+        'Unesite procenat ugljika u anodama.',
+        'ALU_ANODES',
+        'VALUE',
+        3
+    )
+    ON CONFLICT (code) DO NOTHING;
+
+
+-- 5) Izbor PFC metode (a ili b)
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES
+    (
+        'ALU_PFC_METHOD',
+        'Kako bismo odabrali odgovarajuću CBAM-kompatibilnu metodu za izračun PFC emisija iz primarne proizvodnje aluminija, trebamo potvrditi koje podatke imate dostupne iz vašeg sistema upravljanja procesom:',
+        'Odaberite jednu opciju:',
+        'ALU_PFC_METHOD',
+        'SINGLE_CHOICE',
+        1
+    )
+    ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'METHOD_A_AE_FREQ_DURATION', 'a) Frekvencija anode effecta (broj anode effecta po ćeliji po danu – number of anode effects / cell-day) i prosječno trajanje anode effecta (u minutama po pojavi – anode effect minutes / occurrence).', 1
+FROM question q
+WHERE q.code = 'ALU_PFC_METHOD'
+    ON CONFLICT (question_id, code) DO NOTHING;
+
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'METHOD_B_AEO_CE', 'b) AEO – Anode Effect Overvoltage po ćeliji (izražen u mV; predstavlja vremenski integrisani višak napona iznad ciljnog napona) i CE – Current Efficiency (prosječna strujna efikasnost proizvodnje aluminija, u %).', 2
+FROM question q
+WHERE q.code = 'ALU_PFC_METHOD'
+    ON CONFLICT (question_id, code) DO NOTHING;
+
+
+-- 6) Metoda A: polja 1-4 + tehnologija ćelija (radio) + izvor električne energije (radio)
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES
+    (
+        'ALU_AE_FREQUENCY',
+        '1) Koja je frekvencija anode effecta?',
+        'Jedinica: number anode effects / cell-day',
+        'ALU_PFC_METHOD_A',
+        'VALUE',
+        1
+    )
+    ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES
+    (
+        'ALU_AE_AVG_DURATION',
+        '2) Koje je prosječno trajanje jednog anode effecta?',
+        'Jedinica: anode effect minutes / occurrence',
+        'ALU_PFC_METHOD_A',
+        'VALUE',
+        2
+    )
+    ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES
+    (
+        'ALU_PRIMARY_AL_QTY',
+        '3) Kolika je ukupna količina proizvedenog primarnog aluminija u posmatranom periodu?',
+        'Unesite količinu u tonama (tonnes).',
+        'ALU_PFC_METHOD_A',
+        'VALUE',
+        3
+    )
+    ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES
+    (
+        'ALU_CELL_TECHNOLOGY',
+        '4) Koju tehnologiju elektrolitičkih ćelija koristite?',
+        'Odaberite jednu opciju:',
+        'ALU_PFC_METHOD_A',
+        'SINGLE_CHOICE',
+        4
+    )
+    ON CONFLICT (code) DO NOTHING;
+
+-- Opcije tehnologije ćelija (sa screenshota)
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'PFPB_L', 'Legacy Point Feed Pre Bake (PFPB L)', 1
+FROM question q
+WHERE q.code = 'ALU_CELL_TECHNOLOGY'
+    ON CONFLICT (question_id, code) DO NOTHING;
+
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'PFPB_M', 'Modern Point Feed Pre Bake (PFPB M)', 2
+FROM question q
+WHERE q.code = 'ALU_CELL_TECHNOLOGY'
+    ON CONFLICT (question_id, code) DO NOTHING;
+
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'PFPB_MW', 'Modern Point-Fed Prebake without fully automated anode effect intervention strategies for PFC emissions (PFPB MW)', 3
+FROM question q
+WHERE q.code = 'ALU_CELL_TECHNOLOGY'
+    ON CONFLICT (question_id, code) DO NOTHING;
+
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'CWPB', 'Centre Worked Prebake (CWPB)', 4
+FROM question q
+WHERE q.code = 'ALU_CELL_TECHNOLOGY'
+    ON CONFLICT (question_id, code) DO NOTHING;
+
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'SWPB', 'Side Worked Prebake (SWPB)', 5
+FROM question q
+WHERE q.code = 'ALU_CELL_TECHNOLOGY'
+    ON CONFLICT (question_id, code) DO NOTHING;
+
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'VSS', 'Vertical Stud Søderberg (VSS)', 6
+FROM question q
+WHERE q.code = 'ALU_CELL_TECHNOLOGY'
+    ON CONFLICT (question_id, code) DO NOTHING;
+
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'HSS', 'Horizontal Stud Søderberg (HSS)', 7
+FROM question q
+WHERE q.code = 'ALU_CELL_TECHNOLOGY'
+    ON CONFLICT (question_id, code) DO NOTHING;
+
+
+-- Izvor električne energije (poseban ekran)
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES
+    (
+        'ALU_ELECTRICITY_SOURCE',
+        'Pitanje: Odakle dolazi električna energija?',
+        'Odaberite jednu opciju:',
+        'ALU_ELECTRICITY_SOURCE',
+        'SINGLE_CHOICE',
+        1
+    )
+    ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'GRID', 'Iz mreže', 1
+FROM question q
+WHERE q.code = 'ALU_ELECTRICITY_SOURCE'
+    ON CONFLICT (question_id, code) DO NOTHING;
+
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'OWN_PLANT', 'Sopstvena elektrana u okviru postrojenja', 2
+FROM question q
+WHERE q.code = 'ALU_ELECTRICITY_SOURCE'
+    ON CONFLICT (question_id, code) DO NOTHING;
+
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'PPA', 'Poseban PPA (Power Purchase Agreement)', 3
+FROM question q
+WHERE q.code = 'ALU_ELECTRICITY_SOURCE'
+    ON CONFLICT (question_id, code) DO NOTHING;
+--
+-- =============================================================================
+-- FROM: 010-defra-emission-factors-2025.sql
+-- =============================================================================
+-- Defra UK Conversion factors 2025: load raw data into temp table, then insert into normalized tables via JOINs.
 -- 1) Temp table with flat data
 CREATE TEMP TABLE defra_raw (
   sector VARCHAR(255),
@@ -550,3 +949,375 @@ JOIN emission_factors ef ON ef.sector = r.sector AND ef.subsector = r.subsector
 CROSS JOIN LATERAL (
   SELECT tag FROM (VALUES (r.tag1), (r.tag2), (r.tag3), (r.tag4)) AS v(tag) WHERE v.tag IS NOT NULL
 ) AS tag_row(tag);
+
+--
+-- =============================================================================
+-- FROM: 011-add-emission-factor-id-to-calculation-answer.sql
+-- =============================================================================
+-- Add optional FK to emission_factors so fuel-step answers can reference the selected emission factor
+ALTER TABLE calculation_answer
+    ADD COLUMN emission_factor_id BIGINT NULL;
+
+ALTER TABLE calculation_answer
+    ADD CONSTRAINT fk_calculation_answer_emission_factor_id
+        FOREIGN KEY (emission_factor_id) REFERENCES emission_factors(id) ON DELETE SET NULL;
+
+CREATE INDEX ix_calculation_answer_emission_factor_id ON calculation_answer(emission_factor_id);
+
+--
+-- =============================================================================
+-- FROM: 012-remove-calculation-answer-uniqueness.sql
+-- =============================================================================
+-- Allow multiple calculation_answer rows per (calculation_id, question_id) so we can store multiple fuel entries for the fuel step.
+DROP INDEX IF EXISTS ux_calc_answer_once;
+DROP INDEX IF EXISTS ux_calc_answer_once_value;
+
+--
+-- =============================================================================
+-- FROM: 013-add-anode-type-question.sql
+-- =============================================================================
+-- Anode type question: appears after insert fuels (step 6). Which anode type is used in aluminium electrolysis?
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES
+    (
+        'ALU_ANODE_TYPE',
+        'Which anode type is used in your aluminium electrolysis process?',
+        'Odaberite jednu opciju:',
+        'ALU_ANODE_TYPE',
+        'SINGLE_CHOICE',
+        1
+    )
+    ON CONFLICT (code) DO UPDATE SET label = EXCLUDED.label, help_text = EXCLUDED.help_text, step_code = EXCLUDED.step_code, question_type = EXCLUDED.question_type, sort_order = EXCLUDED.sort_order;
+
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'PRE_BAKED', 'Pre-baked anodes (solid anodes baked before use and periodically replaced)', 1
+FROM question q WHERE q.code = 'ALU_ANODE_TYPE'
+ON CONFLICT (question_id, code) DO UPDATE SET label = EXCLUDED.label, sort_order = EXCLUDED.sort_order;
+
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'SODERBERG', 'Söderberg anodes (anode paste) (anodes formed in-situ from anode paste during operation)', 2
+FROM question q WHERE q.code = 'ALU_ANODE_TYPE'
+ON CONFLICT (question_id, code) DO UPDATE SET label = EXCLUDED.label, sort_order = EXCLUDED.sort_order;
+
+--
+-- =============================================================================
+-- FROM: 014-add-pfc-method-question.sql
+-- =============================================================================
+-- PFC method question (after anodes): which data do you have for PFC calculation?
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES
+    (
+        'ALU_PFC_METHOD',
+        'Kako bismo odabrali odgovarajuću CBAM-kompatibilnu metodu za izračun PFC emisija iz primarne proizvodnje aluminija, trebamo potvrditi koje podatke imate dostupne iz vašeg sistema upravljanja procesom:',
+        'Odaberite jednu opciju:',
+        'ALU_PFC_METHOD',
+        'SINGLE_CHOICE',
+        1
+    )
+ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'METHOD_A_AE_FREQ_DURATION', 'Frekvencija anode effecta (broj anode effecta po ćeliji po danu - number of anode effects / cell-day) i prosječno trajanje anode effecta (u minutama po pojavi - anode effect minutes / occurrence).', 1
+FROM question q WHERE q.code = 'ALU_PFC_METHOD'
+ON CONFLICT (question_id, code) DO NOTHING;
+
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'METHOD_B_AEO_CE', 'AEO – Anode Effect Overvoltage po ćeliji (izražen u mV; predstavlja vremenski integrisani višak napona iznad ciljnog napona) i CE – Current Efficiency (prosječna strujna efikasnost proizvodnje aluminija, u %).', 2
+FROM question q WHERE q.code = 'ALU_PFC_METHOD'
+ON CONFLICT (question_id, code) DO NOTHING;
+
+--
+-- =============================================================================
+-- FROM: 015-add-pfc-method-a-questions.sql
+-- =============================================================================
+-- PFC Method A (after "Frekvencija anode effecta" selected): AE frequency, duration, primary Al qty, cell technology
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES
+    (
+        'ALU_AE_FREQUENCY',
+        '1) Koja je frekvencija anode effecta?',
+        'Jedinica: number anode effects / cell-day',
+        'ALU_PFC_METHOD_A',
+        'VALUE',
+        1
+    )
+ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES
+    (
+        'ALU_AE_AVG_DURATION',
+        '2) Koje je prosječno trajanje jednog anode effecta?',
+        'Jedinica: anode effect minutes / occurrence',
+        'ALU_PFC_METHOD_A',
+        'VALUE',
+        2
+    )
+ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES
+    (
+        'ALU_PRIMARY_AL_QTY',
+        '3) Kolika je ukupna količina proizvedenog primarnog aluminija u posmatranom periodu?',
+        'Unesite količinu u tonama (tonnes).',
+        'ALU_PFC_METHOD_A',
+        'VALUE',
+        3
+    )
+ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES
+    (
+        'ALU_CELL_TECHNOLOGY',
+        '4) Koju tehnologiju elektrolitičkih ćelija koristite?',
+        'Odaberite jednu opciju:',
+        'ALU_PFC_METHOD_A',
+        'SINGLE_CHOICE',
+        4
+    )
+ON CONFLICT (code) DO NOTHING;
+
+-- Cell technology options
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'PFPB_L', 'Legacy Point Feed Pre Bake (PFPB L)', 1
+FROM question q WHERE q.code = 'ALU_CELL_TECHNOLOGY'
+ON CONFLICT (question_id, code) DO NOTHING;
+
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'PFPB_M', 'Modern Point Feed Pre Bake (PFPB M)', 2
+FROM question q WHERE q.code = 'ALU_CELL_TECHNOLOGY'
+ON CONFLICT (question_id, code) DO NOTHING;
+
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'PFPB_MW', 'Modern Point-Fed Prebake without fully automated anode effect intervention strategies for PFC emissions (PFPB MW)', 3
+FROM question q WHERE q.code = 'ALU_CELL_TECHNOLOGY'
+ON CONFLICT (question_id, code) DO NOTHING;
+
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'CWPB', 'Centre Worked Prebake (CWPB)', 4
+FROM question q WHERE q.code = 'ALU_CELL_TECHNOLOGY'
+ON CONFLICT (question_id, code) DO NOTHING;
+
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'SWPB', 'Side Worked Prebake (SWPB)', 5
+FROM question q WHERE q.code = 'ALU_CELL_TECHNOLOGY'
+ON CONFLICT (question_id, code) DO NOTHING;
+
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'VSS', 'Vertical Stud Søderberg (VSS)', 6
+FROM question q WHERE q.code = 'ALU_CELL_TECHNOLOGY'
+ON CONFLICT (question_id, code) DO NOTHING;
+
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'HSS', 'Horizontal Stud Søderberg (HSS)', 7
+FROM question q WHERE q.code = 'ALU_CELL_TECHNOLOGY'
+ON CONFLICT (question_id, code) DO NOTHING;
+
+--
+-- =============================================================================
+-- FROM: 016-add-flue-gas-treatment-question.sql
+-- =============================================================================
+-- Flue gas treatment: soda ash / limestone / nothing; if soda ash or limestone, prompt for quantity (tonnes)
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES
+    (
+        'ALU_FLUE_GAS_TREATMENT',
+        'Does your aluminium production process use soda ash or limestone for flue gas treatment?',
+        'Odaberite jednu opciju. Ako odaberete Soda ash ili Limestone, unesite količinu u tonama.',
+        'ALU_FLUE_GAS_TREATMENT',
+        'SINGLE_CHOICE',
+        1
+    )
+ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'SODA_ASH', 'Soda ash', 1
+FROM question q WHERE q.code = 'ALU_FLUE_GAS_TREATMENT'
+ON CONFLICT (question_id, code) DO NOTHING;
+
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'LIMESTONE', 'Limestone', 2
+FROM question q WHERE q.code = 'ALU_FLUE_GAS_TREATMENT'
+ON CONFLICT (question_id, code) DO NOTHING;
+
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'NOTHING', 'Nothing', 3
+FROM question q WHERE q.code = 'ALU_FLUE_GAS_TREATMENT'
+ON CONFLICT (question_id, code) DO NOTHING;
+
+-- Quantity in tonnes (shown when user selects Soda ash or Limestone)
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES
+    (
+        'ALU_FLUE_GAS_QTY',
+        'Količina (tonnes)',
+        'Unesite količinu u tonama.',
+        'ALU_FLUE_GAS_TREATMENT',
+        'VALUE',
+        2
+    )
+ON CONFLICT (code) DO NOTHING;
+
+--
+-- =============================================================================
+-- FROM: 017-add-pfc-method-b-questions.sql
+-- =============================================================================
+-- PFC Method B (AEO – Anode Effect Overvoltage): AEO value, CE %, primary Al qty, cell technology (CWPB/SWPB only)
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES
+    (
+        'ALU_AEO_VALUE',
+        '1) Kolika je vrijednost AEO – Anode Effect Overvoltage po ćeliji?',
+        'AEO se izražava u mV i predstavlja vremenski integrisani višak napona iznad ciljnog napona. Jedinica: mV',
+        'ALU_PFC_METHOD_B',
+        'VALUE',
+        1
+    )
+ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES
+    (
+        'ALU_CE_CURRENT_EFFICIENCY',
+        '2) Kolika je prosječna strujna efikasnost (CE – Current Efficiency) proizvodnje aluminija?',
+        'Jedinica: %',
+        'ALU_PFC_METHOD_B',
+        'VALUE',
+        2
+    )
+ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES
+    (
+        'ALU_PRIMARY_AL_QTY_OVERVOLTAGE',
+        '3) Kolika je ukupna količina proizvedenog primarnog aluminija u posmatranom periodu?',
+        'Unesite količinu u tonama (tonnes).',
+        'ALU_PFC_METHOD_B',
+        'VALUE',
+        3
+    )
+ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES
+    (
+        'ALU_CELL_TECHNOLOGY_OVERVOLTAGE',
+        '4) Koju tehnologiju elektrolitičkih ćelija koristite?',
+        'Odaberite jednu opciju (za AEO metodu dostupne su samo CWPB i SWPB).',
+        'ALU_PFC_METHOD_B',
+        'SINGLE_CHOICE',
+        4
+    )
+ON CONFLICT (code) DO NOTHING;
+
+-- Cell technology options for Method B (only CWPB and SWPB)
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'CWPB', 'Centre Worked Prebake (CWPB)', 1
+FROM question q WHERE q.code = 'ALU_CELL_TECHNOLOGY_OVERVOLTAGE'
+ON CONFLICT (question_id, code) DO NOTHING;
+
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'SWPB', 'Side Worked Prebake (SWPB)', 2
+FROM question q WHERE q.code = 'ALU_CELL_TECHNOLOGY_OVERVOLTAGE'
+ON CONFLICT (question_id, code) DO NOTHING;
+
+--
+-- =============================================================================
+-- FROM: 018-add-soderberg-anode-questions.sql
+-- =============================================================================
+-- Söderberg anodes: anode paste quantity (tonnes), has carbon % (Yes/No), carbon % (if Yes). Formulas: Da -> amount*(percent/100)*(44/12), Ne -> amount*(44/12)*85%
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES
+    (
+        'ALU_SODERBERG_PASTE_QTY',
+        'Količina anodne paste (tonnes)',
+        'Unesite količinu anodne paste u tonama. Jedinica: tonnes',
+        'ALU_ANODES_SODERBERG',
+        'VALUE',
+        1
+    )
+ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES
+    (
+        'ALU_SODERBERG_HAS_CARBON_PERCENT',
+        'Da li imaš podatke o procentu ugljika?',
+        'Odaberite Da ili Ne. Ako Da, unesite procenat ugljika.',
+        'ALU_ANODES_SODERBERG',
+        'SINGLE_CHOICE',
+        2
+    )
+ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'YES', 'Da', 1
+FROM question q WHERE q.code = 'ALU_SODERBERG_HAS_CARBON_PERCENT'
+ON CONFLICT (question_id, code) DO NOTHING;
+
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'NO', 'Ne', 2
+FROM question q WHERE q.code = 'ALU_SODERBERG_HAS_CARBON_PERCENT'
+ON CONFLICT (question_id, code) DO NOTHING;
+
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES
+    (
+        'ALU_SODERBERG_CARBON_PERCENT',
+        'Procenat ugljika (%)',
+        'Unesite procenat ugljika u anodnoj pasti. Formula: amount × (percent/100) × (44/12)',
+        'ALU_ANODES_SODERBERG',
+        'VALUE',
+        3
+    )
+ON CONFLICT (code) DO NOTHING;
+
+--
+-- =============================================================================
+-- FROM: 019-add-prebaked-carbon-percent-question.sql
+-- =============================================================================
+-- Pre-baked anodes: carbon % question (shown when "Da" is selected on ALU_HAS_CARBON_PERCENT).
+-- Same pattern as Söderberg (018): ALU_ANODES_SODERBERG has ALU_SODERBERG_CARBON_PERCENT.
+-- 006 created ALU_HAS_CARBON_PERCENT with step ALU_ANODES_INPUT; 009 (commented out) would have added ALU_ANODE_CARBON_PERCENT with step ALU_ANODES.
+-- Use ALU_ANODES_INPUT so this question is returned with the other Pre-baked questions when step 6 fetches ALU_ANODES_INPUT.
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES
+    (
+        'ALU_ANODE_CARBON_PERCENT',
+        'Procenat ugljika (%)',
+        'Unesite procenat ugljika u anodama.',
+        'ALU_ANODES_INPUT',
+        'VALUE',
+        4
+    )
+ON CONFLICT (code) DO NOTHING;
+
+--
+-- =============================================================================
+-- FROM: 020-add-calculated-emissions-input-questions.sql
+-- =============================================================================
+-- When user selects "Nemam detalje, ali imam već izračunate emisije" at ALU_DATA, they are prompted to enter:
+-- Total direct emissions (tonnes CO2e), Total indirect emissions (tonnes CO2e).
+-- Step ALU_EMISSIONS_INPUT is used for step 5 when data level is calculated-emissions.
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES
+    (
+        'ALU_TOTAL_DIRECT_EMISSIONS',
+        'Total direct emissions (tonnes CO2e)',
+        NULL,
+        'ALU_EMISSIONS_INPUT',
+        'VALUE',
+        1
+    ),
+    (
+        'ALU_TOTAL_INDIRECT_EMISSIONS',
+        'Total indirect emissions (tonnes CO2e)',
+        NULL,
+        'ALU_EMISSIONS_INPUT',
+        'VALUE',
+        2
+    )
+ON CONFLICT (code) DO NOTHING;
