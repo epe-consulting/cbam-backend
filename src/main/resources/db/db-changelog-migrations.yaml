@@ -194,6 +194,36 @@ databaseChangeLog:
             splitStatements: true
             stripComments: false
 
+  - changeSet:
+      id: post-012-remove-calculation-answer-uniqueness
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/012-remove-calculation-answer-uniqueness.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: post-013-add-anode-type-question
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/013-add-anode-type-question.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: post-014-add-pfc-method-question
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/014-add-pfc-method-question.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
 #  - changeSet:
 #      id: post-009-question-data-3
 #      author: cbam

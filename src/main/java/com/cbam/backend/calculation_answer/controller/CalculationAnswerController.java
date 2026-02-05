@@ -126,4 +126,35 @@ public class CalculationAnswerController {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(error);
         }
     }
+
+    /**
+     * Deletes all calculation_answer rows for the given calculation and question IDs (e.g. when user presses Back from a step).
+     * Request body: { "calculationId": number, "questionIds": number[] }
+     */
+    @DeleteMapping("/by-calculation-and-questions")
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
+    public ResponseEntity<Map<String, Object>> deleteByCalculationIdAndQuestionIds(@RequestBody Map<String, Object> body) {
+        try {
+            Long calculationId = body.get("calculationId") != null ? ((Number) body.get("calculationId")).longValue() : null;
+            @SuppressWarnings("unchecked")
+            List<Number> qIds = (List<Number>) body.get("questionIds");
+            List<Long> questionIds = qIds != null ? qIds.stream().map(Number::longValue).toList() : List.of();
+            if (calculationId == null || questionIds.isEmpty()) {
+                Map<String, Object> error = new HashMap<>();
+                error.put("success", false);
+                error.put("message", "calculationId and questionIds are required");
+                return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+            }
+            int deleted = calculationAnswerService.deleteByCalculationIdAndQuestionIds(calculationId, questionIds);
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", true);
+            response.put("deleted", deleted);
+            return ResponseEntity.ok(response);
+        } catch (RuntimeException e) {
+            Map<String, Object> error = new HashMap<>();
+            error.put("success", false);
+            error.put("message", e.getMessage());
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+        }
+    }
 }

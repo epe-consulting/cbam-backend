@@ -15,12 +15,6 @@ import java.time.OffsetDateTime;
 @Entity
 @Table(
         name = "calculation_answer",
-        uniqueConstraints = {
-                @UniqueConstraint(
-                        name = "ux_calc_answer_once",
-                        columnNames = {"calculation_id", "question_id"}
-                )
-        },
         indexes = {
                 @Index(name = "ix_calc_answer_calc", columnList = "calculation_id")
         }

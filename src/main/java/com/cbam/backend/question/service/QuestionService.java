@@ -167,7 +167,7 @@ public class QuestionService extends AbstractLoggingService {
 
         // 2) find the answer for that routing question
         CalculationAnswer answer = calculationAnswerRepository
-                .findByCalculation_IdAndQuestion_Id(calculationId, routingQuestion.getId())
+                .findFirstByCalculation_IdAndQuestion_Id(calculationId, routingQuestion.getId())
                 .orElseThrow(() -> new NotFoundException(
                         "No answer found for routing question. calculationId=" + calculationId + " questionId=" + routingQuestion.getId()
                 ));

@@ -56,18 +56,8 @@ public class CalculationAnswerService extends AbstractLoggingService {
             answer.setEmissionFactor(ref);
         }
 
-        CalculationAnswer saved = calculationAnswerRepository
-                .findByCalculation_IdAndQuestion_Id(calculationId, questionId)
-                .map(existing -> {
-                    existing.setValueText(answer.getValueText());
-                    if (answer.getEmissionFactorId() != null) {
-                        existing.setEmissionFactor(emissionFactorRepository.getReferenceById(answer.getEmissionFactorId()));
-                    } else {
-                        existing.setEmissionFactor(null);
-                    }
-                    return calculationAnswerRepository.save(existing);
-                })
-                .orElseGet(() -> calculationAnswerRepository.save(answer));
+        // Insert only (no find-and-update) so we can have multiple rows per (calculation_id, question_id) for fuel step.
+        CalculationAnswer saved = calculationAnswerRepository.save(answer);
 
         log.info("Calculation answer saved: id={} calcId={} questionId={}",
                 saved.getId(), calculationId, questionId);
@@ -93,13 +83,29 @@ public class CalculationAnswerService extends AbstractLoggingService {
         logStart("CalculationAnswerService#getByCalculationIdAndQuestionId");
         log.debug("Fetching calculation answer calcId={} questionId={}", calculationId, questionId);
 
-        CalculationAnswer a = calculationAnswerRepository.findByCalculation_IdAndQuestion_Id(calculationId, questionId)
+        CalculationAnswer a = calculationAnswerRepository.findFirstByCalculation_IdAndQuestion_Id(calculationId, questionId)
                 .orElseThrow(() -> new NotFoundException(
                         "Calculation answer not found for calcId=" + calculationId + " questionId=" + questionId
                 ));
 
         logEnd("CalculationAnswerService#getByCalculationIdAndQuestionId");
         return a;
+    }
+
+    /**
+     * Deletes all calculation_answer rows for the given calculation and question IDs (e.g. when user presses Back from a step).
+     */
+    @Transactional
+    public int deleteByCalculationIdAndQuestionIds(Long calculationId, List<Long> questionIds) {
+        logStart("CalculationAnswerService#deleteByCalculationIdAndQuestionIds");
+        if (calculationId == null || questionIds == null || questionIds.isEmpty()) {
+            logEnd("CalculationAnswerService#deleteByCalculationIdAndQuestionIds");
+            return 0;
+        }
+        int deleted = calculationAnswerRepository.deleteByCalculation_IdAndQuestion_IdIn(calculationId, questionIds);
+        log.info("Deleted calculation answers: calcId={} questionIds={} count={}", calculationId, questionIds, deleted);
+        logEnd("CalculationAnswerService#deleteByCalculationIdAndQuestionIds");
+        return deleted;
     }
 
     @Transactional(readOnly = true)

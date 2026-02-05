@@ -2,6 +2,7 @@ package com.cbam.backend.calculation_answer.repository;
 
 import com.cbam.backend.calculation_answer.persistence.entity.CalculationAnswer;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -12,7 +13,11 @@ import java.util.Optional;
 @Repository
 public interface CalculationAnswerRepository extends JpaRepository<CalculationAnswer, Long> {
 
-    Optional<CalculationAnswer> findByCalculation_IdAndQuestion_Id(Long calculationId, Long questionId);
+    Optional<CalculationAnswer> findFirstByCalculation_IdAndQuestion_Id(Long calculationId, Long questionId);
+
+    @Modifying
+    @Query("DELETE FROM CalculationAnswer c WHERE c.calculation.id = :calculationId AND c.question.id IN :questionIds")
+    int deleteByCalculation_IdAndQuestion_IdIn(@Param("calculationId") Long calculationId, @Param("questionIds") List<Long> questionIds);
 
     boolean existsByCalculation_IdAndQuestion_Id(Long calculationId, Long questionId);
 

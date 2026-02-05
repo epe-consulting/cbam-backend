@@ -30,8 +30,7 @@ SELECT q.id, v.code, v.label, v.sort_order
 FROM question q
          JOIN (VALUES
                    ('HAS_REAL_INPUTS', 'Imam stvarne podatke o gorivima, anoda, električnoj energiji itd.', 1),
-                   ('HAS_EMISSIONS_ONLY', 'Nemam detalje, ali imam već izračunate emisije (npr. iz lokalnog ETS-a ili interne MRV šeme)', 2),
-                   ('NO_DATA_USE_DEFAULTS', 'Nemam ništa – trebam koristiti default vrijednosti', 3)
+                   ('HAS_EMISSIONS_ONLY', 'Nemam detalje, ali imam već izračunate emisije (npr. iz lokalnog ETS-a ili interne MRV šeme)', 2)
 ) AS v(code, label, sort_order)
               ON TRUE
 WHERE q.code = 'ALU_DATA_AVAILABILITY'

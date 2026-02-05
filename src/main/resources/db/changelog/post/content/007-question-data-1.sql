@@ -68,7 +68,7 @@ WHERE q.code = 'ALU_UNWROUGHT_PRODUCTION_METHOD'
                                            sort_order = EXCLUDED.sort_order;
 
 INSERT INTO question_option (question_id, code, label, sort_order)
-SELECT q.id, 'UNKNOWN_MIXED', 'Ne znam / miješano', 3
+SELECT q.id, 'BOTH', 'Oba', 3
 FROM question q
 WHERE q.code = 'ALU_UNWROUGHT_PRODUCTION_METHOD'
     ON CONFLICT (question_id, code) DO UPDATE
