@@ -224,6 +224,56 @@ databaseChangeLog:
             splitStatements: true
             stripComments: false
 
+  - changeSet:
+      id: post-015-add-pfc-method-a-questions
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/015-add-pfc-method-a-questions.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: post-016-add-flue-gas-treatment-question
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/016-add-flue-gas-treatment-question.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: post-017-add-pfc-method-b-questions
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/017-add-pfc-method-b-questions.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: post-018-add-soderberg-anode-questions
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/018-add-soderberg-anode-questions.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: post-019-add-prebaked-carbon-percent-question
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/019-add-prebaked-carbon-percent-question.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
 #  - changeSet:
 #      id: post-009-question-data-3
 #      author: cbam
