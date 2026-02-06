@@ -110,7 +110,35 @@ databaseChangeLog:
             splitStatements: false
             stripComments: false
 
+  - changeSet:
+      id: pre-010-add-question-required
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/pre/010-add-question-required.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
 
+  - changeSet:
+      id: pre-011-seed-step-route-rules
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/pre/011-seed-step-route-rules.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: pre-012-default-next-step
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/pre/012-default-next-step.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
 
 #            ------POST------
 
@@ -150,6 +178,26 @@ databaseChangeLog:
       changes:
         - sqlFile:
             path: db/changelog/post/content/006-questions-and-options.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: post-007-seed-question-routing-and-rules
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/007-seed-question-routing-and-rules.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: post-008-routing-questions-is-routing
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/008-routing-questions-is-routing.sql
             relativeToChangelogFile: false
             splitStatements: true
             stripComments: false

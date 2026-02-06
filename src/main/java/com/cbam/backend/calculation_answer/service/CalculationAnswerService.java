@@ -5,12 +5,15 @@ import com.cbam.backend.calculation_answer.repository.CalculationAnswerRepositor
 import com.cbam.backend.common.exceptions.NotFoundException;
 import com.cbam.backend.emissions.persistence.entity.EmissionFactor;
 import com.cbam.backend.emissions.repository.EmissionFactorRepository;
+import com.cbam.backend.question.persistence.entity.QuestionOption;
+import com.cbam.backend.question.repository.QuestionOptionRepository;
 import com.cbam.backend.common.service.AbstractLoggingService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Optional;
 
 @Service
 public class CalculationAnswerService extends AbstractLoggingService {
@@ -20,6 +23,9 @@ public class CalculationAnswerService extends AbstractLoggingService {
 
     @Autowired
     private EmissionFactorRepository emissionFactorRepository;
+
+    @Autowired
+    private QuestionOptionRepository questionOptionRepository;
 
     /**
      * Creates or updates the answer for the (calculation, question) pair.
@@ -49,11 +55,22 @@ public class CalculationAnswerService extends AbstractLoggingService {
 
         Long calculationId = answer.getCalculation().getId();
         Long questionId = answer.getQuestion().getId();
+        String valueText = answer.getValueText();
 
         // Resolve emission_factor_id from API payload to entity reference for persistence
         if (answer.getEmissionFactorId() != null) {
             EmissionFactor ref = emissionFactorRepository.getReferenceById(answer.getEmissionFactorId());
             answer.setEmissionFactor(ref);
+        }
+
+        // When frontend sends valueText as option code (SINGLE_CHOICE), resolve selected_option_id so next-step routing works.
+        // Constraint ck_answer_has_value requires exactly one of value_text or selected_option_id; store only selected_option_id.
+        if (valueText != null && !valueText.isBlank()) {
+            Optional<QuestionOption> option = questionOptionRepository.findByQuestion_IdAndCode(questionId, valueText.trim());
+            if (option.isPresent()) {
+                answer.setSelectedOption(option.get());
+                answer.setValueText(null);
+            }
         }
 
         // Insert only (no find-and-update) so we can have multiple rows per (calculation_id, question_id) for fuel step.

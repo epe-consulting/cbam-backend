@@ -175,6 +175,171 @@ WHERE q.code = 'ALU_UNWROUGHT_PRODUCTION_METHOD'
     ON CONFLICT (question_id, code) DO UPDATE
                                            SET label = EXCLUDED.label,
                                            sort_order = EXCLUDED.sort_order;
+
+-- When "Sekundarni aluminij" is selected: Do you use unwrought aluminium from other sources besides scrap in secondary melting?
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES
+    (
+        'ALU_SECONDARY_UNWROUGHT_SOURCES',
+        'Da li u procesu sekundarnog topljenja koristite neobrađeni aluminij (unwrought aluminium) iz drugih izvora, osim aluminijskog otpada (scrap)?',
+        'Odaberite Da ili Ne.',
+        'ALU_SECONDARY_UNWROUGHT_SOURCES',
+        'SINGLE_CHOICE',
+        1
+    )
+ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'YES', 'Da', 1
+FROM question q WHERE q.code = 'ALU_SECONDARY_UNWROUGHT_SOURCES'
+ON CONFLICT (question_id, code) DO NOTHING;
+
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'NO', 'Ne', 2
+FROM question q WHERE q.code = 'ALU_SECONDARY_UNWROUGHT_SOURCES'
+ON CONFLICT (question_id, code) DO NOTHING;
+
+-- When "Da" on secondary unwrought sources: quantity of unwrought aluminium from other sources (tonnes)
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES
+    (
+        'ALU_SECONDARY_UNWROUGHT_QTY',
+        'Kolika je količina neobrađenog aluminija iz drugih izvora korištena u procesu?',
+        'Jedinica: tonne',
+        'ALU_SECONDARY_UNWROUGHT_QTY',
+        'VALUE',
+        1
+    )
+ON CONFLICT (code) DO NOTHING;
+
+-- After quantity: Do you have data on embedded CO2e emissions for that unwrought aluminium?
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES
+    (
+        'ALU_SECONDARY_EMBEDDED_EMISSIONS',
+        'Da li imate podatak o ugrađenim (embedded) emisijama CO₂e tog neobrađenog aluminija?',
+        'Odaberite Da ili Ne.',
+        'ALU_SECONDARY_EMBEDDED_EMISSIONS',
+        'SINGLE_CHOICE',
+        1
+    )
+ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'YES', 'Da', 1
+FROM question q WHERE q.code = 'ALU_SECONDARY_EMBEDDED_EMISSIONS'
+ON CONFLICT (question_id, code) DO NOTHING;
+
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'NO', 'Ne', 2
+FROM question q WHERE q.code = 'ALU_SECONDARY_EMBEDDED_EMISSIONS'
+ON CONFLICT (question_id, code) DO NOTHING;
+
+-- When "Da" on embedded emissions: enter value of embedded CO2e (kgCO2e/kg)
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES
+    (
+        'ALU_SECONDARY_EMBEDDED_EMISSIONS_VALUE',
+        'Navesti vrijednost ugrađenih emisija (embedded) CO2e, spomenutog neobrađenog aluminija',
+        'Unesite vrijednost. Jedinica: kgCO2e/kg',
+        'ALU_SECONDARY_EMBEDDED_EMISSIONS_VALUE',
+        'VALUE',
+        1
+    )
+ON CONFLICT (code) DO NOTHING;
+
+-- After embedded emissions value: Does final product of secondary melting contain >5% alloying elements?
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES
+    (
+        'ALU_SECONDARY_ALLOYING_ELEMENTS',
+        'Da li krajnji proizvod sekundarnog topljenja sadrži više od 5% legirajućih elemenata (alloying elements)?',
+        'Odaberite Da (>5%) ili Ne (≤5%).',
+        'ALU_SECONDARY_ALLOYING_ELEMENTS',
+        'SINGLE_CHOICE',
+        1
+    )
+ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'YES', 'Da (> 5 %)', 1
+FROM question q WHERE q.code = 'ALU_SECONDARY_ALLOYING_ELEMENTS'
+ON CONFLICT (question_id, code) DO UPDATE SET label = EXCLUDED.label, sort_order = EXCLUDED.sort_order;
+
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'NO', 'Ne (≤ 5 %)', 2
+FROM question q WHERE q.code = 'ALU_SECONDARY_ALLOYING_ELEMENTS'
+ON CONFLICT (question_id, code) DO UPDATE SET label = EXCLUDED.label, sort_order = EXCLUDED.sort_order;
+
+-- When "Da (> 5 %)" on alloying: What is the proportion of alloying elements in the final product?
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES
+    (
+        'ALU_SECONDARY_ALLOYING_PERCENT',
+        'Koliki je udio legirajućih elemenata u konačnom proizvodu?',
+        'Unesite udio u postotku (%).',
+        'ALU_SECONDARY_ALLOYING_PERCENT',
+        'VALUE',
+        1
+    )
+ON CONFLICT (code) DO NOTHING;
+
+-- Secondary melting fuel input: list activities and collect fuel type, quantity, unit (same pattern as FUEL_INPUT)
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES
+    (
+        'ALU_SECONDARY_FUEL_STEP_LABEL',
+        'Molimo navedite vrste goriva i količine goriva korištene za sljedeće aktivnosti: sušenje i predgrijavanje sirovina, topljenje u pećima, predtretman otpada (de-coating, de-oiling), sagorijevanje povezanih ostataka, livenje ingota, billeta ili slabova. Na sljedeći način: Vrsta goriva. Količina. Jedinica.',
+        NULL,
+        'ALU_SECONDARY_FUEL_INPUT',
+        'VALUE',
+        0
+    )
+ON CONFLICT (code) DO UPDATE SET label = EXCLUDED.label;
+
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES
+    ('ALU_SECONDARY_FUEL_TYPE', 'Vrsta goriva', NULL, 'ALU_SECONDARY_FUEL_INPUT', 'SINGLE_CHOICE', 1)
+ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES
+    ('ALU_SECONDARY_FUEL_QTY', 'Količina', NULL, 'ALU_SECONDARY_FUEL_INPUT', 'VALUE', 2)
+ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES
+    ('ALU_SECONDARY_FUEL_UNIT', 'Jedinica', NULL, 'ALU_SECONDARY_FUEL_INPUT', 'VALUE', 3)
+ON CONFLICT (code) DO NOTHING;
+
+-- Secondary fuel – related activities (skimmings, slag): same format (vrsta goriva, količina, jedinica)
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES
+    (
+        'ALU_SECONDARY_FUEL_RELATED_STEP_LABEL',
+        'Molimo navedite vrste goriva i količine goriva korištene u povezanim aktivnostima, uključujući: obradu skimmings-a; obradu i oporabu šljake. Na sljedeći način: Vrsta goriva. Količina. Jedinica.',
+        NULL,
+        'ALU_SECONDARY_FUEL_RELATED',
+        'VALUE',
+        0
+    )
+ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES
+    ('ALU_SECONDARY_FUEL_RELATED_TYPE', 'Vrsta goriva', NULL, 'ALU_SECONDARY_FUEL_RELATED', 'SINGLE_CHOICE', 1)
+ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES
+    ('ALU_SECONDARY_FUEL_RELATED_QTY', 'Količina', NULL, 'ALU_SECONDARY_FUEL_RELATED', 'VALUE', 2)
+ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES
+    ('ALU_SECONDARY_FUEL_RELATED_UNIT', 'Jedinica', NULL, 'ALU_SECONDARY_FUEL_RELATED', 'VALUE', 3)
+ON CONFLICT (code) DO NOTHING;
+
 --
 -- =============================================================================
 -- FROM: 008-question-data-2.sql
@@ -195,6 +360,12 @@ FROM question q
 WHERE q.code = 'ALU_DATA_AVAILABILITY'
     ON CONFLICT (question_id, code) DO NOTHING;
 
+
+-- Fuel step heading (displayed above the fuel form; label only, no answer collected)
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES
+    ('FUEL_STEP_LABEL', 'Unesite sva goriva potrošena.', NULL, 'FUEL_INPUT', 'VALUE', 0)
+    ON CONFLICT (code) DO NOTHING;
 
 -- Vrsta goriva (dropdown)
 INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
@@ -219,32 +390,7 @@ VALUES
 -- =============================================================================
 -- FROM: 009-question-data-3.sql
 -- =============================================================================
--- 4) Anode: količina (VALUE) + ima li procenat ugljika (YES/NO) + procenat (VALUE ako YES)
-INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
-VALUES
-    (
-        'ALU_ANODES_QTY',
-        'Kolika je količina potrošenih anoda?',
-        'Unesite količinu u tonama (tonnes).',
-        'ALU_ANODES',
-        'VALUE',
-        1
-    )
-    ON CONFLICT (code) DO NOTHING;
-
--- Polje koje se otvara kad je odgovor YES
-INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
-VALUES
-    (
-        'ALU_ANODE_CARBON_PERCENT',
-        'Procenat ugljika (%)',
-        'Unesite procenat ugljika u anodama.',
-        'ALU_ANODES',
-        'VALUE',
-        3
-    )
-    ON CONFLICT (code) DO NOTHING;
-
+-- 4) Anode: ALU_ANODES_QTY already inserted above with step ALU_ANODES_INPUT; skip duplicate with ALU_ANODES.
 
 -- 5) Izbor PFC metode (a ili b)
 INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
@@ -395,6 +541,142 @@ SELECT q.id, 'PPA', 'Poseban PPA (Power Purchase Agreement)', 3
 FROM question q
 WHERE q.code = 'ALU_ELECTRICITY_SOURCE'
     ON CONFLICT (question_id, code) DO NOTHING;
+
+-- Grid consumption (when user chose "Iz mreže"): amount + unit (kWh / MWh)
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES
+    (
+        'ALU_GRID_CONSUMPTION_AMOUNT',
+        'Unos potrošnje iz mreže (kWh)',
+        'Unesite potrošnju električne energije iz mreže u kWh.',
+        'ALU_GRID_CONSUMPTION',
+        'VALUE',
+        1
+    )
+ON CONFLICT (code) DO NOTHING;
+
+-- Own power plant fuel type (when user chose "Sopstvena elektrana u okviru postrojenja")
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES
+    (
+        'ALU_OWN_PLANT_FUEL_TYPE',
+        'Tip goriva u sopstvenoj elektrani:',
+        'Odaberite vrstu goriva koje koristi vaša sopstvena elektrana.',
+        'ALU_OWN_PLANT_FUEL_TYPE',
+        'SINGLE_CHOICE',
+        1
+    )
+ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'COAL', 'Ugalj', 1
+FROM question q WHERE q.code = 'ALU_OWN_PLANT_FUEL_TYPE'
+ON CONFLICT (question_id, code) DO NOTHING;
+
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'NATURAL_GAS', 'Prirodni gas', 2
+FROM question q WHERE q.code = 'ALU_OWN_PLANT_FUEL_TYPE'
+ON CONFLICT (question_id, code) DO NOTHING;
+
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'FUEL_OIL', 'Loz ulje', 3
+FROM question q WHERE q.code = 'ALU_OWN_PLANT_FUEL_TYPE'
+ON CONFLICT (question_id, code) DO NOTHING;
+
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'MAZUT', 'Mazut', 4
+FROM question q WHERE q.code = 'ALU_OWN_PLANT_FUEL_TYPE'
+ON CONFLICT (question_id, code) DO NOTHING;
+
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'BIOMASS', 'Biomasa', 5
+FROM question q WHERE q.code = 'ALU_OWN_PLANT_FUEL_TYPE'
+ON CONFLICT (question_id, code) DO NOTHING;
+
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'BIOGAS', 'Biogas', 6
+FROM question q WHERE q.code = 'ALU_OWN_PLANT_FUEL_TYPE'
+ON CONFLICT (question_id, code) DO NOTHING;
+
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'RENEWABLES', 'Obnovljivi izvori (solari, vjetrnoelektrana, hidroelektrana)', 7
+FROM question q WHERE q.code = 'ALU_OWN_PLANT_FUEL_TYPE'
+ON CONFLICT (question_id, code) DO NOTHING;
+
+-- Own power plant consumption (after "Tip goriva"): potrošnja u kWh
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES
+    (
+        'ALU_OWN_PLANT_CONSUMPTION_AMOUNT',
+        'Unesi potrošnju iz sopstvene elektrane (kWh)',
+        'Unesite potrošnju električne energije iz sopstvene elektrane u kWh.',
+        'ALU_OWN_PLANT_CONSUMPTION',
+        'VALUE',
+        1
+    )
+ON CONFLICT (code) DO NOTHING;
+
+-- PPA: Do you have a verified emission factor from that PPA? (when user chose "Poseban PPA")
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES
+    (
+        'ALU_PPA_HAS_EMISSION_FACTOR',
+        'Da li imaš emision faktor iz tog PPA (verifikovan)?',
+        'Odaberite Da ako imate verifikovani emision faktor za PPA; inače Ne.',
+        'ALU_PPA_EMISSION_FACTOR',
+        'SINGLE_CHOICE',
+        1
+    )
+ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'YES', 'Da', 1
+FROM question q WHERE q.code = 'ALU_PPA_HAS_EMISSION_FACTOR'
+ON CONFLICT (question_id, code) DO NOTHING;
+
+INSERT INTO question_option (question_id, code, label, sort_order)
+SELECT q.id, 'NO', 'Ne', 2
+FROM question q WHERE q.code = 'ALU_PPA_HAS_EMISSION_FACTOR'
+ON CONFLICT (question_id, code) DO NOTHING;
+
+-- PPA "Da": Unos emision faktora i potrošnja (emission factor kgCO2/kWh + consumption kWh)
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES
+    (
+        'ALU_PPA_EF_VALUE',
+        'Emisioni faktor (kgCO2/kWh)',
+        'Unesite emisioni faktor iz PPA. Jedinica: kgCO2/kWh.',
+        'ALU_PPA_EMISSION_FACTOR_AND_CONSUMPTION',
+        'VALUE',
+        1
+    )
+ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES
+    (
+        'ALU_PPA_EF_CONSUMPTION',
+        'Potrošnja (kWh)',
+        'Unesite potrošnju električne energije iz PPA. Jedinica: kWh.',
+        'ALU_PPA_EMISSION_FACTOR_AND_CONSUMPTION',
+        'VALUE',
+        2
+    )
+ON CONFLICT (code) DO NOTHING;
+
+-- PPA "Ne": Unesi potrošnju (consumption kWh only)
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES
+    (
+        'ALU_PPA_CONSUMPTION_ONLY_AMOUNT',
+        'Unesi potrošnju (kWh)',
+        'Unesite potrošnju električne energije iz PPA. Jedinica: kWh.',
+        'ALU_PPA_CONSUMPTION_ONLY',
+        'VALUE',
+        1
+    )
+ON CONFLICT (code) DO NOTHING;
+
 --
 -- =============================================================================
 -- FROM: 010-defra-emission-factors-2025.sql
@@ -1280,9 +1562,8 @@ ON CONFLICT (code) DO NOTHING;
 -- FROM: 019-add-prebaked-carbon-percent-question.sql
 -- =============================================================================
 -- Pre-baked anodes: carbon % question (shown when "Da" is selected on ALU_HAS_CARBON_PERCENT).
--- Same pattern as Söderberg (018): ALU_ANODES_SODERBERG has ALU_SODERBERG_CARBON_PERCENT.
--- 006 created ALU_HAS_CARBON_PERCENT with step ALU_ANODES_INPUT; 009 (commented out) would have added ALU_ANODE_CARBON_PERCENT with step ALU_ANODES.
--- Use ALU_ANODES_INPUT so this question is returned with the other Pre-baked questions when step 6 fetches ALU_ANODES_INPUT.
+-- Same pattern as Söderberg: ALU_ANODES_SODERBERG has ALU_SODERBERG_CARBON_PERCENT.
+-- step_code ALU_ANODES_INPUT so this question is returned with the other Pre-baked questions when step 6 fetches ALU_ANODES_INPUT.
 INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
 VALUES
     (

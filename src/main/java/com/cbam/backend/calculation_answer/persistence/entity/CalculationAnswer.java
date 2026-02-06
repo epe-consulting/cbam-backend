@@ -6,9 +6,12 @@ import com.cbam.backend.question.persistence.entity.QuestionOption;
 import com.cbam.backend.emissions.persistence.entity.EmissionFactor;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
+import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Data;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 import java.time.OffsetDateTime;
 
@@ -36,14 +39,21 @@ public class CalculationAnswer {
     @JoinColumn(name = "question_id", nullable = false)
     private Question question;
 
-    // value_text is nullable (VALUE questions use this)
+    // value_text is nullable (SINGLE_CHOICE stores only selected_option_id; VALUE questions use value_text)
     @Column(name = "value_text", columnDefinition = "TEXT")
+    @Getter(AccessLevel.NONE)
+    @Setter
     private String valueText;
 
     // selected_option_id is nullable (SINGLE_CHOICE / MULTI_CHOICE use this)
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "selected_option_id")
     private QuestionOption selectedOption;
+
+    /** API and internal: when value_text is null and selectedOption is set, return option code so clients get a value. */
+    public String getValueText() {
+        return valueText != null ? valueText : (selectedOption != null ? selectedOption.getCode() : null);
+    }
 
     /** Optional FK to emission_factors (e.g. selected fuel factor on fuel step). Set via emissionFactorId in API. Not serialized to avoid LazyInitializationException. */
     @ManyToOne(fetch = FetchType.LAZY)

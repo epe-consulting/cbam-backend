@@ -2,11 +2,15 @@ package com.cbam.backend.question.service;
 
 import com.cbam.backend.calculation_answer.persistence.entity.CalculationAnswer;
 import com.cbam.backend.calculation_answer.repository.CalculationAnswerRepository;
+import com.cbam.backend.question.persistence.entity.DefaultNextStep;
 import com.cbam.backend.question.persistence.entity.StepRouteRule;
 import com.cbam.backend.common.exceptions.ConflictException;
 import com.cbam.backend.common.exceptions.NotFoundException;
 import com.cbam.backend.common.service.AbstractLoggingService;
 import com.cbam.backend.question.persistence.entity.Question;
+import com.cbam.backend.question.persistence.entity.QuestionOption;
+import com.cbam.backend.question.repository.DefaultNextStepRepository;
+import com.cbam.backend.question.repository.QuestionOptionRepository;
 import com.cbam.backend.question.repository.QuestionRepository;
 import com.cbam.backend.question.repository.QuestionWithOptionRow;
 import com.cbam.backend.question.repository.StepRouteRuleRepository;
@@ -18,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 @Service
 public class QuestionService extends AbstractLoggingService {
@@ -30,6 +35,12 @@ public class QuestionService extends AbstractLoggingService {
 
     @Autowired
     private StepRouteRuleRepository stepRouteRuleRepository;
+
+    @Autowired
+    private DefaultNextStepRepository defaultNextStepRepository;
+
+    @Autowired
+    private QuestionOptionRepository questionOptionRepository;
 
     @Transactional
     public Question create(Question question) {
@@ -160,50 +171,70 @@ public class QuestionService extends AbstractLoggingService {
 
         // 1) find routing question in this step
         List<Question> stepQuestions = questionRepository.findByStepCodeOrderBySortOrderAsc(normalizedFromStep);
-        Question routingQuestion = stepQuestions.stream()
+        var routingQuestionOpt = stepQuestions.stream()
                 .filter(q -> Boolean.TRUE.equals(q.getIsRouting()))
-                .findFirst()
-                .orElseThrow(() -> new NotFoundException("No routing question found for step: " + normalizedFromStep));
+                .findFirst();
 
-        // 2) find the answer for that routing question
-        CalculationAnswer answer = calculationAnswerRepository
-                .findFirstByCalculation_IdAndQuestion_Id(calculationId, routingQuestion.getId())
-                .orElseThrow(() -> new NotFoundException(
-                        "No answer found for routing question. calculationId=" + calculationId + " questionId=" + routingQuestion.getId()
-                ));
+        String toStepCode;
+        if (routingQuestionOpt.isEmpty()) {
+            // No routing question: use default_next_step (e.g. FUEL_INPUT, ALU_EMISSIONS_INPUT -> ALU_ANODE_TYPE)
+            DefaultNextStep defaultNext = defaultNextStepRepository.findByFromStepCode(normalizedFromStep)
+                    .orElseThrow(() -> new NotFoundException("No routing question and no default next step for: " + normalizedFromStep));
+            toStepCode = defaultNext.getToStepCode();
+            log.info("Default next step: fromStepCode={} -> toStepCode={}", normalizedFromStep, toStepCode);
+        } else {
+            Question routingQuestion = routingQuestionOpt.get();
+            // 2) find the answer for that routing question
+            CalculationAnswer answer = calculationAnswerRepository
+                    .findFirstByCalculation_IdAndQuestion_Id(calculationId, routingQuestion.getId())
+                    .orElseThrow(() -> new NotFoundException(
+                            "No answer found for routing question. calculationId=" + calculationId + " questionId=" + routingQuestion.getId()
+                    ));
 
-        Long selectedOptionId = answer.getSelectedOption() != null ? answer.getSelectedOption().getId() : null;
-        String valueText = answer.getValueText();
+            Long selectedOptionId = answer.getSelectedOption() != null ? answer.getSelectedOption().getId() : null;
+            String valueText = answer.getValueText();
 
-        // 3) find matching rule
-        StepRouteRule matchedRule = null;
-
-        if (selectedOptionId != null) {
-            List<StepRouteRule> rules = stepRouteRuleRepository
-                    .findByFromStepCodeAndSelectedOption_IdOrderByPriorityAsc(normalizedFromStep, selectedOptionId);
-            if (!rules.isEmpty()) {
-                matchedRule = rules.get(0);
+            // If frontend saved only valueText (option code), resolve selectedOptionId for rule lookup
+            if (selectedOptionId == null && valueText != null && !valueText.isBlank()) {
+                Optional<QuestionOption> option = questionOptionRepository.findByQuestion_IdAndCode(routingQuestion.getId(), valueText.trim());
+                if (option.isPresent()) {
+                    selectedOptionId = option.get().getId();
+                }
             }
-        } else if (valueText != null) {
-            List<StepRouteRule> rules = stepRouteRuleRepository
-                    .findByFromStepCodeAndValueTextEqualsOrderByPriorityAsc(normalizedFromStep, valueText);
-            if (!rules.isEmpty()) {
-                matchedRule = rules.get(0);
+
+            // 3) find matching rule
+            StepRouteRule matchedRule = null;
+
+            if (selectedOptionId != null) {
+                List<StepRouteRule> rules = stepRouteRuleRepository
+                        .findByFromStepCodeAndSelectedOption_IdOrderByPriorityAsc(normalizedFromStep, selectedOptionId);
+                if (!rules.isEmpty()) {
+                    matchedRule = rules.get(0);
+                }
             }
+            if (matchedRule == null && valueText != null) {
+                List<StepRouteRule> rules = stepRouteRuleRepository
+                        .findByFromStepCodeAndValueTextEqualsOrderByPriorityAsc(normalizedFromStep, valueText);
+                if (!rules.isEmpty()) {
+                    matchedRule = rules.get(0);
+                }
+            }
+
+            if (matchedRule == null) {
+                log.warn("No StepRouteRule matched: calculationId={} fromStepCode={} questionId={} selectedOptionId={} valueText={}",
+                        calculationId, normalizedFromStep, routingQuestion.getId(), selectedOptionId, valueText);
+                throw new NotFoundException("No route rule matched for step: " + normalizedFromStep);
+            }
+
+            toStepCode = matchedRule.getToStepCode();
+            log.info("Routing resolved: calculationId={} fromStepCode={} -> toStepCode={} ruleId={}",
+                    calculationId, normalizedFromStep, toStepCode, matchedRule.getId());
         }
 
-        if (matchedRule == null) {
-            log.warn("No StepRouteRule matched: calculationId={} fromStepCode={} questionId={} selectedOptionId={} valueText={}",
-                    calculationId, normalizedFromStep, routingQuestion.getId(), selectedOptionId, valueText);
-            throw new NotFoundException("No route rule matched for step: " + normalizedFromStep);
-        }
-
-        String toStepCode = matchedRule.getToStepCode();
-        log.info("Routing resolved: calculationId={} fromStepCode={} -> toStepCode={} ruleId={}",
-                calculationId, normalizedFromStep, toStepCode, matchedRule.getId());
-
-        // 4) fetch questions for next step (with options)
-        List<QuestionWithOptionsDto> nextStepQuestions = getQuestionsWithOptionsByStepCode(toStepCode);
+        // 4) fetch questions for next step (COMPLETE = no questions, wizard done)
+        List<QuestionWithOptionsDto> nextStepQuestions = "COMPLETE".equalsIgnoreCase(toStepCode)
+                ? List.of()
+                : getQuestionsWithOptionsByStepCode(toStepCode);
 
         NextStepResult result = new NextStepResult();
         result.fromStepCode = normalizedFromStep;
@@ -239,6 +270,7 @@ public class QuestionService extends AbstractLoggingService {
                 dto.questionType = r.getQuestionType();
                 dto.sortOrder = r.getSortOrder();
                 dto.isRouting = r.getIsRouting();
+                dto.required = r.getRequired() != null ? r.getRequired() : true;
                 return dto;
             });
 

@@ -3,7 +3,9 @@ package com.cbam.backend.calculation.controller;
 import com.cbam.backend.calculation.persistence.entity.Calculation;
 import com.cbam.backend.calculation.service.CalculationService;
 import com.cbam.backend.common.exceptions.ApiException;
+import web.dto.request.UpdateCalculationWizardRequest;
 import web.dto.response.CalculationResponse;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -62,6 +64,38 @@ public class CalculationController {
             errorResponse.put("success", false);
             errorResponse.put("message", e.getMessage());
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorResponse);
+        }
+    }
+
+    /**
+     * Updates wizard state (currentStep and/or status). Use after Next/Back or when marking complete.
+     */
+    @PatchMapping("/{id}/wizard")
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
+    public ResponseEntity<Map<String, Object>> updateWizardState(
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateCalculationWizardRequest body
+    ) {
+        try {
+            Calculation updated = calculationService.updateWizardState(
+                    id,
+                    body.getCurrentStep(),
+                    body.getStatus()
+            );
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", true);
+            response.put("calculation", CalculationResponse.from(updated));
+            return ResponseEntity.ok(response);
+        } catch (AccessDeniedException e) {
+            Map<String, Object> errorResponse = new HashMap<>();
+            errorResponse.put("success", false);
+            errorResponse.put("message", e.getMessage());
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(errorResponse);
+        } catch (RuntimeException e) {
+            Map<String, Object> errorResponse = new HashMap<>();
+            errorResponse.put("success", false);
+            errorResponse.put("message", e.getMessage());
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse);
         }
     }
 

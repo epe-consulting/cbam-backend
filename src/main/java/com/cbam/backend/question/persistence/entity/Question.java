@@ -46,6 +46,9 @@ public class Question {
     @Column(name = "is_routing", nullable = false)
     private Boolean isRouting = false;
 
+    @Column(name = "required", nullable = false)
+    private Boolean required = true;
+
     @Column(name = "created_at", nullable = false)
     private OffsetDateTime createdAt;
 
@@ -62,6 +65,9 @@ public class Question {
         }
         if (isRouting == null) {
             isRouting = false;
+        }
+        if (required == null) {
+            required = true;
         }
     }
 

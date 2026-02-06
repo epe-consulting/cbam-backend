@@ -203,4 +203,23 @@ public class CalculationService extends AbstractLoggingService {
         logEnd("CalculationService#getByCompanyIdAndStatus");
         return list;
     }
+
+    /**
+     * Updates wizard state: currentStep and/or status. Used after Next/Back or when marking calculation complete.
+     */
+    @Transactional
+    public Calculation updateWizardState(Long id, String currentStep, Calculation.CalculationStatus status) {
+        logStart("CalculationService#updateWizardState");
+        Calculation calculation = getByIdForCurrentUser(id);
+        if (currentStep != null && !currentStep.isBlank()) {
+            calculation.setCurrentStep(currentStep.trim());
+        }
+        if (status != null) {
+            calculation.setStatus(status);
+        }
+        Calculation saved = calculationRepository.save(calculation);
+        log.info("Calculation wizard state updated: id={} currentStep={} status={}", saved.getId(), saved.getCurrentStep(), saved.getStatus());
+        logEnd("CalculationService#updateWizardState");
+        return saved;
+    }
 }
