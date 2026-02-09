@@ -128,6 +128,33 @@ public class CalculationAnswerController {
     }
 
     /**
+     * Returns all answers for the given calculation and question (e.g. multiple precursor entries).
+     * Use for steps that allow multiple rows: ALU_PRECURSOR_ENTRY (vrsta, kolicina, ugradjene_emisije).
+     */
+    @GetMapping("/by-calculation-and-question-list")
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
+    public ResponseEntity<Map<String, Object>> getByCalculationIdAndQuestionIdList(
+            @RequestParam @NotNull Long calculationId,
+            @RequestParam @NotNull Long questionId
+    ) {
+        try {
+            List<CalculationAnswer> list = calculationAnswerService.getByCalculationIdAndQuestionIdList(calculationId, questionId);
+
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", true);
+            response.put("count", list.size());
+            response.put("calculationAnswers", list);
+
+            return ResponseEntity.ok(response);
+        } catch (RuntimeException e) {
+            Map<String, Object> error = new HashMap<>();
+            error.put("success", false);
+            error.put("message", e.getMessage());
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+        }
+    }
+
+    /**
      * Deletes all calculation_answer rows for the given calculation and question IDs (e.g. when user presses Back from a step).
      * Request body: { "calculationId": number, "questionIds": number[] }
      */

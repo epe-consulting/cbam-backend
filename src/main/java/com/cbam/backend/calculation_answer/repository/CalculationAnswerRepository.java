@@ -24,6 +24,11 @@ public interface CalculationAnswerRepository extends JpaRepository<CalculationAn
     @Query("SELECT c FROM CalculationAnswer c WHERE c.calculation.id = :calculationId ORDER BY c.id ASC")
     List<CalculationAnswer> findByCalculation_IdOrderByIdAsc(@Param("calculationId") Long calculationId);
 
+    @Query("SELECT c FROM CalculationAnswer c WHERE c.calculation.id = :calculationId AND c.question.id = :questionId ORDER BY c.id ASC")
+    List<CalculationAnswer> findByCalculation_IdAndQuestion_IdOrderByIdAsc(
+            @Param("calculationId") Long calculationId,
+            @Param("questionId") Long questionId);
+
     @Query("SELECT c FROM CalculationAnswer c WHERE c.question.id = :questionId ORDER BY c.id ASC")
     List<CalculationAnswer> findByQuestion_IdOrderByIdAsc(@Param("questionId") Long questionId);
 }

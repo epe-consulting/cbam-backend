@@ -137,6 +137,21 @@ public class CalculationAnswerService extends AbstractLoggingService {
         return list;
     }
 
+    /**
+     * Returns all calculation_answer rows for the given calculation and question (e.g. multiple precursor entries).
+     */
+    @Transactional(readOnly = true)
+    public List<CalculationAnswer> getByCalculationIdAndQuestionIdList(Long calculationId, Long questionId) {
+        logStart("CalculationAnswerService#getByCalculationIdAndQuestionIdList");
+        log.debug("Fetching calculation answers calcId={} questionId={}", calculationId, questionId);
+
+        List<CalculationAnswer> list = calculationAnswerRepository.findByCalculation_IdAndQuestion_IdOrderByIdAsc(calculationId, questionId);
+        log.debug("Fetched calculation answers: count={}", list.size());
+
+        logEnd("CalculationAnswerService#getByCalculationIdAndQuestionIdList");
+        return list;
+    }
+
     @Transactional(readOnly = true)
     public List<CalculationAnswer> getByQuestionId(Long questionId) {
         logStart("CalculationAnswerService#getByQuestionId");

@@ -212,6 +212,16 @@ databaseChangeLog:
             splitStatements: true
             stripComments: false
 
+  - changeSet:
+      id: post-009-alu-products-next-steps
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/009-alu-products-next-steps.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
 #  - changeSet:
 #      id: post-009-question-data-3
 #      author: cbam
