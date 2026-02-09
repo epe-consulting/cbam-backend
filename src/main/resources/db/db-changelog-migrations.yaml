@@ -140,6 +140,16 @@ databaseChangeLog:
             splitStatements: true
             stripComments: false
 
+  - changeSet:
+      id: pre-013-calculation-step-run
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/pre/013-calculation-step-run.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
 #            ------POST------
 
   - changeSet:
