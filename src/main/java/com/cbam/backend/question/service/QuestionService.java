@@ -6,6 +6,7 @@ import com.cbam.backend.question.persistence.entity.DefaultNextStep;
 import com.cbam.backend.question.persistence.entity.StepRouteRule;
 import com.cbam.backend.common.exceptions.ConflictException;
 import com.cbam.backend.common.exceptions.NotFoundException;
+import com.cbam.backend.common.flow.SabirnaTackaFlow;
 import com.cbam.backend.common.service.AbstractLoggingService;
 import com.cbam.backend.question.persistence.entity.Question;
 import com.cbam.backend.question.persistence.entity.QuestionOption;
@@ -177,11 +178,16 @@ public class QuestionService extends AbstractLoggingService {
 
         String toStepCode;
         if (routingQuestionOpt.isEmpty()) {
-            // No routing question: use default_next_step (e.g. FUEL_INPUT, ALU_EMISSIONS_INPUT -> ALU_ANODE_TYPE)
-            DefaultNextStep defaultNext = defaultNextStepRepository.findByFromStepCode(normalizedFromStep)
-                    .orElseThrow(() -> new NotFoundException("No routing question and no default next step for: " + normalizedFromStep));
-            toStepCode = defaultNext.getToStepCode();
-            log.info("Default next step: fromStepCode={} -> toStepCode={}", normalizedFromStep, toStepCode);
+            // No routing question on this step.
+            // Check for cross-step routing rules (e.g. SABIRNA_TACKA referencing earlier questions).
+            toStepCode = resolveCrossStepRouting(calculationId, normalizedFromStep);
+            if (toStepCode == null) {
+                // Fall back to default_next_step
+                DefaultNextStep defaultNext = defaultNextStepRepository.findByFromStepCode(normalizedFromStep)
+                        .orElseThrow(() -> new NotFoundException("No routing question and no default next step for: " + normalizedFromStep));
+                toStepCode = defaultNext.getToStepCode();
+                log.info("Default next step: fromStepCode={} -> toStepCode={}", normalizedFromStep, toStepCode);
+            }
         } else {
             Question routingQuestion = routingQuestionOpt.get();
             // 2) find the answer for that routing question
@@ -227,8 +233,17 @@ public class QuestionService extends AbstractLoggingService {
             }
 
             toStepCode = matchedRule.getToStepCode();
-            log.info("Routing resolved: calculationId={} fromStepCode={} -> toStepCode={} ruleId={}",
-                    calculationId, normalizedFromStep, toStepCode, matchedRule.getId());
+
+            // Products put (vlastita, NE, primarni): "Imam stvarne podatke" vodi na formu goriva za proizvode
+            // (ALU_PRODUCTS_FUEL_INPUT – vrsta, količina, jedinica), ne na unwrought FUEL_INPUT (sector/subsector/emission factor).
+            if ("ALU_DATA".equals(normalizedFromStep) && "FUEL_INPUT".equals(toStepCode)
+                    && isProductsOwnNoFlow(calculationId)) {
+                toStepCode = "ALU_PRODUCTS_FUEL_INPUT";
+                log.info("Products own+NE flow: ALU_DATA (stvarne podatke) -> ALU_PRODUCTS_FUEL_INPUT");
+            } else {
+                log.info("Routing resolved: calculationId={} fromStepCode={} -> toStepCode={} ruleId={}",
+                        calculationId, normalizedFromStep, toStepCode, matchedRule.getId());
+            }
         }
 
         // 4) fetch questions for next step (COMPLETE = no questions, wizard done)
@@ -289,6 +304,173 @@ public class QuestionService extends AbstractLoggingService {
 
         logEnd("QuestionService#getQuestionsWithOptionsByStepCode");
         return result;
+    }
+
+    /**
+     * Evaluate cross-step routing rules for a step that has NO routing question of its own
+     * (e.g. SABIRNA_TACKA). Rules reference questions from earlier steps; we look up saved
+     * answers for the current calculation and check if any rule matches.
+     *
+     * For SABIRNA_TACKA specifically, the {@link SabirnaTackaFlow} enum is evaluated first
+     * (multi-condition checks). If no enum flow matches, DB step_route_rules are checked.
+     *
+     * @return the toStepCode if a rule matched, or null if no rule matched (caller falls back to default_next_step)
+     */
+    private String resolveCrossStepRouting(Long calculationId, String fromStepCode) {
+        // ── SABIRNA_TACKA: evaluate enum-based multi-condition routing first ──
+        if ("SABIRNA_TACKA".equals(fromStepCode)) {
+            String enumResult = resolveSabirnaTackaFromEnum(calculationId);
+            if (enumResult != null) {
+                return enumResult;
+            }
+        }
+
+        // ── Generic: evaluate DB step_route_rules referencing external questions ──
+        List<StepRouteRule> rules = stepRouteRuleRepository.findByFromStepCodeOrderByPriorityAsc(fromStepCode);
+        if (rules.isEmpty()) {
+            return null;
+        }
+        log.debug("Evaluating {} cross-step routing rule(s) for fromStepCode={}", rules.size(), fromStepCode);
+
+        for (StepRouteRule rule : rules) {
+            Long ruleQuestionId = rule.getQuestion().getId();
+            Optional<CalculationAnswer> answerOpt = calculationAnswerRepository
+                    .findFirstByCalculation_IdAndQuestion_Id(calculationId, ruleQuestionId);
+            if (answerOpt.isEmpty()) {
+                continue; // no answer for this question – rule cannot match
+            }
+            CalculationAnswer answer = answerOpt.get();
+            Long selectedOptionId = answer.getSelectedOption() != null ? answer.getSelectedOption().getId() : null;
+            String valueText = answer.getValueText();
+
+            // Resolve selectedOptionId from valueText (option code) if FE saved code as text
+            if (selectedOptionId == null && valueText != null && !valueText.isBlank()) {
+                Optional<QuestionOption> option = questionOptionRepository
+                        .findByQuestion_IdAndCode(ruleQuestionId, valueText.trim());
+                if (option.isPresent()) {
+                    selectedOptionId = option.get().getId();
+                }
+            }
+
+            // Check option-based match
+            if (rule.getSelectedOption() != null && selectedOptionId != null
+                    && rule.getSelectedOption().getId().equals(selectedOptionId)) {
+                log.info("Cross-step routing matched: fromStepCode={} ruleId={} questionId={} optionId={} -> toStepCode={}",
+                        fromStepCode, rule.getId(), ruleQuestionId, selectedOptionId, rule.getToStepCode());
+                return rule.getToStepCode();
+            }
+
+            // Check value-text-based match
+            if (rule.getValueTextEquals() != null && valueText != null
+                    && rule.getValueTextEquals().equals(valueText)) {
+                log.info("Cross-step routing matched (valueText): fromStepCode={} ruleId={} questionId={} valueText={} -> toStepCode={}",
+                        fromStepCode, rule.getId(), ruleQuestionId, valueText, rule.getToStepCode());
+                return rule.getToStepCode();
+            }
+        }
+
+        log.debug("No cross-step routing rule matched for fromStepCode={}", fromStepCode);
+        return null;
+    }
+
+    /**
+     * Iterate all {@link SabirnaTackaFlow} enum values. For each flow, check whether
+     * ALL conditions (question_code → expected option_code) match the saved answers
+     * for this calculation. First match wins.
+     *
+     * @return the destination step code, or null if no flow matched.
+     */
+    private String resolveSabirnaTackaFromEnum(Long calculationId) {
+        log.debug("Evaluating SabirnaTackaFlow enum for calculationId={}", calculationId);
+
+        for (SabirnaTackaFlow flow : SabirnaTackaFlow.values()) {
+            boolean allConditionsMet = true;
+
+            for (Map.Entry<String, String> condition : flow.conditions().entrySet()) {
+                String questionCode = condition.getKey();
+                String expected = condition.getValue();
+
+                // Look up question by code
+                Optional<Question> questionOpt = questionRepository.findByCode(questionCode);
+                if (questionOpt.isEmpty()) {
+                    allConditionsMet = false;
+                    break;
+                }
+                Long questionId = questionOpt.get().getId();
+
+                // Look up saved answer
+                Optional<CalculationAnswer> answerOpt = calculationAnswerRepository
+                        .findFirstByCalculation_IdAndQuestion_Id(calculationId, questionId);
+                boolean hasAnswer = answerOpt.isPresent();
+
+                // "!" (NONE) = no answer must exist (user has NOT been through that step)
+                if (SabirnaTackaFlow.NONE.equals(expected)) {
+                    if (hasAnswer) { allConditionsMet = false; break; }
+                    continue; // no answer = condition met
+                }
+
+                // "*" (ANY) = any answer must exist (user HAS been through that step)
+                if (SabirnaTackaFlow.ANY.equals(expected)) {
+                    if (!hasAnswer) { allConditionsMet = false; break; }
+                    continue; // has answer = condition met
+                }
+
+                // Exact option code match
+                if (!hasAnswer) { allConditionsMet = false; break; }
+                if (!answerMatchesOptionCode(answerOpt.get(), questionId, expected)) {
+                    allConditionsMet = false;
+                    break;
+                }
+            }
+
+            if (allConditionsMet) {
+                // Red u step_route_rule ima value_text_equals = flowCode; to_step_code iz tog reda
+                Optional<StepRouteRule> ruleOpt = stepRouteRuleRepository.findByFromStepCodeAndValueTextEquals("SABIRNA_TACKA", flow.flowCode());
+                String toStep = ruleOpt.map(StepRouteRule::getToStepCode).orElse(flow.toStepCode());
+                log.info("SabirnaTackaFlow matched: flow={} -> toStepCode={} (from {})", flow.flowCode(), toStep, ruleOpt.isPresent() ? "DB" : "enum fallback");
+                return toStep;
+            }
+        }
+
+        log.debug("No SabirnaTackaFlow matched for calculationId={}", calculationId);
+        return null;
+    }
+
+    /** Products put: vlastita proizvodnja + NE (nemam izračunate emisije). */
+    private boolean isProductsOwnNoFlow(Long calculationId) {
+        Optional<Question> qDecl = questionRepository.findByCode("ALU_DECLARATION_PRODUCT");
+        Optional<Question> qOwn = questionRepository.findByCode("ALU_OWN_EMBEDDED_EMISSIONS");
+        if (qDecl.isEmpty() || qOwn.isEmpty()) return false;
+        Optional<CalculationAnswer> aDecl = calculationAnswerRepository.findFirstByCalculation_IdAndQuestion_Id(calculationId, qDecl.get().getId());
+        Optional<CalculationAnswer> aOwn = calculationAnswerRepository.findFirstByCalculation_IdAndQuestion_Id(calculationId, qOwn.get().getId());
+        if (aDecl.isEmpty() || aOwn.isEmpty()) return false;
+        boolean isProducts = "ALU_PRODUCTS".equals(aDecl.get().getValueText())
+                || (aDecl.get().getSelectedOption() != null && "ALU_PRODUCTS".equals(aDecl.get().getSelectedOption().getCode()));
+        boolean isNo = "NO".equals(aOwn.get().getValueText())
+                || (aOwn.get().getSelectedOption() != null && "NO".equals(aOwn.get().getSelectedOption().getCode()));
+        return isProducts && isNo;
+    }
+
+    /**
+     * Check whether a saved answer matches an expected option code.
+     * Handles both cases: FE saved option code as valueText, or FE saved selectedOptionId.
+     */
+    private boolean answerMatchesOptionCode(CalculationAnswer answer, Long questionId, String expectedOptionCode) {
+        // 1) Direct match: valueText equals the option code
+        if (expectedOptionCode.equals(answer.getValueText())) {
+            return true;
+        }
+
+        // 2) selectedOption match: look up the expected option by code and compare IDs
+        if (answer.getSelectedOption() != null) {
+            Optional<QuestionOption> expectedOpt = questionOptionRepository
+                    .findByQuestion_IdAndCode(questionId, expectedOptionCode);
+            if (expectedOpt.isPresent() && expectedOpt.get().getId().equals(answer.getSelectedOption().getId())) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
 }

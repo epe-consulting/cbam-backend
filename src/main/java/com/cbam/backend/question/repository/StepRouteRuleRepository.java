@@ -25,4 +25,8 @@ public interface StepRouteRuleRepository extends JpaRepository<StepRouteRule, Lo
 
     @Query("SELECT s FROM StepRouteRule s WHERE s.fromStepCode = :fromStepCode AND s.valueTextEquals = :valueTextEquals ORDER BY s.priority ASC")
     List<StepRouteRule> findByFromStepCodeAndValueTextEqualsOrderByPriorityAsc(@Param("fromStepCode") String fromStepCode, @Param("valueTextEquals") String valueTextEquals);
+
+    /** Za SABIRNA_TACKA: traži red po value_text_equals = flowCode (enum odabere koji red). */
+    @Query("SELECT s FROM StepRouteRule s WHERE s.fromStepCode = :fromStepCode AND s.valueTextEquals = :valueTextEquals")
+    java.util.Optional<StepRouteRule> findByFromStepCodeAndValueTextEquals(@Param("fromStepCode") String fromStepCode, @Param("valueTextEquals") String valueTextEquals);
 }

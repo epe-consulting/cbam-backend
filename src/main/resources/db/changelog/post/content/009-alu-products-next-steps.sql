@@ -127,6 +127,11 @@ INSERT INTO default_next_step (from_step_code, to_step_code) VALUES
     ('ALU_OWN_EMBEDDED_EMISSIONS', 'FUEL_INPUT')
 ON CONFLICT (from_step_code) DO UPDATE SET to_step_code = EXCLUDED.to_step_code;
 
+-- Osiguraj da ALU_UNWROUGHT NIKAD ne vodi direktno u ALU_PRODUCTS_PRECURSORS.
+-- (Products flow: NE + Primary ide ALU_UNWROUGHT -> ALU_DATA -> ... -> elektrika -> SABIRNA_TACKA -> tek onda prekursori.)
+DELETE FROM step_route_rule
+WHERE from_step_code = 'ALU_UNWROUGHT' AND to_step_code = 'ALU_PRODUCTS_PRECURSORS';
+
 -- =============================================================================
 -- "Da, kupljen od eksternih dobavljača" path: do you have data on embedded emissions?
 -- =============================================================================
@@ -351,7 +356,114 @@ SET label = EXCLUDED.label,
     question_type = EXCLUDED.question_type,
     sort_order = EXCLUDED.sort_order;
 
--- After fuel input -> existing electricity source step (Odakle dolazi električna energija?)
+-- ALU_PRODUCTS_FUEL_INPUT ide NORMALNOM putanjom kao unwrought primary: goriva → tip anoda → anode → PFC → flue gas
+-- → Odakle dolazi električna energija? → grid/own/ppa → tek onda SABIRNA_TACKA → precursors.
+DELETE FROM step_route_rule WHERE from_step_code = 'ALU_PRODUCTS_FUEL_INPUT' AND to_step_code = 'SABIRNA_TACKA';
 INSERT INTO default_next_step (from_step_code, to_step_code) VALUES
-    ('ALU_PRODUCTS_FUEL_INPUT', 'ALU_ELECTRICITY_SOURCE')
+    ('ALU_PRODUCTS_FUEL_INPUT', 'ALU_ANODE_TYPE')
+ON CONFLICT (from_step_code) DO UPDATE SET to_step_code = EXCLUDED.to_step_code;
+
+-- =============================================================================
+-- SABIRNA TACKA (collection / convergence point)
+-- NOT displayed on the frontend. Has NO questions. Acts as a routing hub that
+-- checks answers from earlier steps (cross-step routing rules) to determine
+-- where to send the user next.
+--
+-- All 4 electricity terminal steps converge here instead of going to COMPLETE.
+-- =============================================================================
+
+-- Reroute the 4 electricity terminal steps: -> SABIRNA_TACKA instead of COMPLETE
+UPDATE default_next_step SET to_step_code = 'SABIRNA_TACKA' WHERE from_step_code = 'ALU_GRID_CONSUMPTION';
+UPDATE default_next_step SET to_step_code = 'SABIRNA_TACKA' WHERE from_step_code = 'ALU_OWN_PLANT_CONSUMPTION';
+UPDATE default_next_step SET to_step_code = 'SABIRNA_TACKA' WHERE from_step_code = 'ALU_PPA_EMISSION_FACTOR_AND_CONSUMPTION';
+UPDATE default_next_step SET to_step_code = 'SABIRNA_TACKA' WHERE from_step_code = 'ALU_PPA_CONSUMPTION_ONLY';
+
+-- Default fallback from SABIRNA_TACKA -> COMPLETE (if no routing rule matches)
+INSERT INTO default_next_step (from_step_code, to_step_code) VALUES
+    ('SABIRNA_TACKA', 'COMPLETE')
+ON CONFLICT (from_step_code) DO UPDATE SET to_step_code = EXCLUDED.to_step_code;
+
+-- =============================================================================
+-- Rutiranje na SABIRNA_TACKA: enum u Javi odabere koji red vrijedi (po value_text_equals = flowCode);
+-- to_step_code se uzima iz tog reda. Bez nove kolone – koristi se value_text_equals.
+-- Vidi: com.cbam.backend.common.flow.SabirnaTackaFlow
+-- =============================================================================
+
+-- value_text_equals = flowCode iz enuma (identifikator rute); enum odabere koji red, to_step_code iz reda
+INSERT INTO step_route_rule (from_step_code, question_id, selected_option_id, value_text_equals, to_step_code, priority)
+SELECT 'SABIRNA_TACKA', (SELECT id FROM question WHERE code = 'ALU_DECLARATION_PRODUCT' LIMIT 1), NULL, 'ALU_PRODUCTS_OWN_BOTH_SECOND_PASS', 'ALU_PRODUCTS_PRECURSORS', 0
+WHERE NOT EXISTS (SELECT 1 FROM step_route_rule WHERE from_step_code = 'SABIRNA_TACKA' AND value_text_equals = 'ALU_PRODUCTS_OWN_BOTH_SECOND_PASS');
+
+INSERT INTO step_route_rule (from_step_code, question_id, selected_option_id, value_text_equals, to_step_code, priority)
+SELECT 'SABIRNA_TACKA', (SELECT id FROM question WHERE code = 'ALU_DECLARATION_PRODUCT' LIMIT 1), NULL, 'ALU_PRODUCTS_OWN_BOTH_FIRST_PASS', 'ALU_SECONDARY_UNWROUGHT_SOURCES', 1
+WHERE NOT EXISTS (SELECT 1 FROM step_route_rule WHERE from_step_code = 'SABIRNA_TACKA' AND value_text_equals = 'ALU_PRODUCTS_OWN_BOTH_FIRST_PASS');
+
+INSERT INTO step_route_rule (from_step_code, question_id, selected_option_id, value_text_equals, to_step_code, priority)
+SELECT 'SABIRNA_TACKA', (SELECT id FROM question WHERE code = 'ALU_DECLARATION_PRODUCT' LIMIT 1), NULL, 'ALU_PRODUCTS_OWN_PRIMARY', 'ALU_PRODUCTS_PRECURSORS', 2
+WHERE NOT EXISTS (SELECT 1 FROM step_route_rule WHERE from_step_code = 'SABIRNA_TACKA' AND value_text_equals = 'ALU_PRODUCTS_OWN_PRIMARY');
+
+INSERT INTO step_route_rule (from_step_code, question_id, selected_option_id, value_text_equals, to_step_code, priority)
+SELECT 'SABIRNA_TACKA', (SELECT id FROM question WHERE code = 'ALU_DECLARATION_PRODUCT' LIMIT 1), NULL, 'ALU_PRODUCTS_OWN_SECONDARY', 'ALU_PRODUCTS_PRECURSORS', 3
+WHERE NOT EXISTS (SELECT 1 FROM step_route_rule WHERE from_step_code = 'SABIRNA_TACKA' AND value_text_equals = 'ALU_PRODUCTS_OWN_SECONDARY');
+
+INSERT INTO step_route_rule (from_step_code, question_id, selected_option_id, value_text_equals, to_step_code, priority)
+SELECT 'SABIRNA_TACKA', (SELECT id FROM question WHERE code = 'ALU_DECLARATION_PRODUCT' LIMIT 1), NULL, 'ALU_UNWROUGHT_DIRECT', 'ALU_UNWROUGHT_ADDITIONAL', 4
+WHERE NOT EXISTS (SELECT 1 FROM step_route_rule WHERE from_step_code = 'SABIRNA_TACKA' AND value_text_equals = 'ALU_UNWROUGHT_DIRECT');
+
+-- =============================================================================
+-- Dodatna pitanja za neobrađeni aluminij (CN 7601) – prikazuju se nakon
+-- električne energije kada je ALU_DECLARATION_PRODUCT = UNWROUGHT_CN7601.
+-- Rutira se preko SabirnaTackaFlow.ALU_UNWROUGHT_DIRECT.
+-- =============================================================================
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES (
+           'ALU_SCRAP_TONNES',
+           'Tona otpada (scrapa) korištenih za proizvodnju 1 tone neobrađenog aluminijskog proizvoda',
+           'Unesite vrijednost u tonama',
+           'ALU_UNWROUGHT_ADDITIONAL',
+           'VALUE',
+           1
+       )
+ON CONFLICT (code) DO UPDATE
+SET label = EXCLUDED.label,
+    help_text = EXCLUDED.help_text,
+    step_code = EXCLUDED.step_code,
+    question_type = EXCLUDED.question_type,
+    sort_order = EXCLUDED.sort_order;
+
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES (
+           'ALU_SCRAP_PRE_CONSUMER_PCT',
+           'Postotak otpada koji je pre-potrošački otpad (pre-consumer scrap)',
+           'Unesite vrijednost u %',
+           'ALU_UNWROUGHT_ADDITIONAL',
+           'VALUE',
+           2
+       )
+ON CONFLICT (code) DO UPDATE
+SET label = EXCLUDED.label,
+    help_text = EXCLUDED.help_text,
+    step_code = EXCLUDED.step_code,
+    question_type = EXCLUDED.question_type,
+    sort_order = EXCLUDED.sort_order;
+
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES (
+           'ALU_OTHER_ELEMENTS_PCT',
+           'Ako ukupni sadržaj elemenata osim aluminija prelazi 1%, ukupni postotak takvih elemenata',
+           'Unesite vrijednost u % (ostavite prazno ili 0 ako je ≤ 1%)',
+           'ALU_UNWROUGHT_ADDITIONAL',
+           'VALUE',
+           3
+       )
+ON CONFLICT (code) DO UPDATE
+SET label = EXCLUDED.label,
+    help_text = EXCLUDED.help_text,
+    step_code = EXCLUDED.step_code,
+    question_type = EXCLUDED.question_type,
+    sort_order = EXCLUDED.sort_order;
+
+-- Nakon dodatnih pitanja -> COMPLETE
+INSERT INTO default_next_step (from_step_code, to_step_code) VALUES
+    ('ALU_UNWROUGHT_ADDITIONAL', 'COMPLETE')
 ON CONFLICT (from_step_code) DO UPDATE SET to_step_code = EXCLUDED.to_step_code;
