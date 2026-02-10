@@ -186,7 +186,15 @@ public class QuestionService extends AbstractLoggingService {
                 DefaultNextStep defaultNext = defaultNextStepRepository.findByFromStepCode(normalizedFromStep)
                         .orElseThrow(() -> new NotFoundException("No routing question and no default next step for: " + normalizedFromStep));
                 toStepCode = defaultNext.getToStepCode();
-                log.info("Default next step: fromStepCode={} -> toStepCode={}", normalizedFromStep, toStepCode);
+
+                // ALU_PRODUCTS_FUEL_INPUT: prvi put (prije precursors) → ALU_ANODE_TYPE (full primary path);
+                // drugi put (nakon precursors) → ALU_ELECTRICITY_SOURCE (direktno na el. energiju, bez anode/PFC/flue gas).
+                if ("ALU_PRODUCTS_FUEL_INPUT".equals(normalizedFromStep) && hasPrecursorAnswer(calculationId)) {
+                    toStepCode = "ALU_ELECTRICITY_SOURCE";
+                    log.info("Products flow second pass: ALU_PRODUCTS_FUEL_INPUT -> ALU_ELECTRICITY_SOURCE (precursors done)");
+                } else {
+                    log.info("Default next step: fromStepCode={} -> toStepCode={}", normalizedFromStep, toStepCode);
+                }
             }
         } else {
             Question routingQuestion = routingQuestionOpt.get();
@@ -434,6 +442,13 @@ public class QuestionService extends AbstractLoggingService {
 
         log.debug("No SabirnaTackaFlow matched for calculationId={}", calculationId);
         return null;
+    }
+
+    /** Provjeri da li su prekursori već popunjeni (ALU_PRECURSOR_ENTRY ima odgovor). */
+    private boolean hasPrecursorAnswer(Long calculationId) {
+        Optional<Question> q = questionRepository.findByCode("ALU_PRECURSOR_ENTRY");
+        if (q.isEmpty()) return false;
+        return calculationAnswerRepository.findFirstByCalculation_IdAndQuestion_Id(calculationId, q.get().getId()).isPresent();
     }
 
     /** Products put: vlastita proizvodnja + NE (nemam izračunate emisije). */

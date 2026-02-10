@@ -105,6 +105,27 @@ public enum SabirnaTackaFlow {
             )
     ),
 
+    // ── Products flow: after precursors + second electricity → additional questions ──
+
+    /**
+     * Products – second SABIRNA_TACKA visit (precursors done, second electricity done).
+     *   ALU_OWN_EMBEDDED_EMISSIONS  = NO
+     *   ALU_PRECURSOR_ENTRY         = * (has answer → precursors finished)
+     * → ALU_UNWROUGHT_ADDITIONAL (scrap / pre-consumer / other-elements questions)
+     *
+     * On first SABIRNA_TACKA: ALU_PRECURSOR_ENTRY = ! → matches PRIMARY/SECONDARY/BOTH flows above.
+     * On second SABIRNA_TACKA: ALU_PRECURSOR_ENTRY = * → matches THIS flow → additional questions.
+     */
+    ALU_PRODUCTS_ADDITIONAL(
+            "ALU_PRODUCTS_ADDITIONAL",
+            "ALU_UNWROUGHT_ADDITIONAL",
+            List.of("ALU_OWN_EMBEDDED_EMISSIONS", "ALU_UNWROUGHT", "ALU_ELECTRICITY_SOURCE"),
+            Map.of(
+                    "ALU_OWN_EMBEDDED_EMISSIONS", "NO",
+                    "ALU_PRECURSOR_ENTRY", "*"
+            )
+    ),
+
     // ── Regular unwrought flow ─────────────────────────────────────────────
 
     /**

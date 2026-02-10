@@ -406,14 +406,20 @@ INSERT INTO step_route_rule (from_step_code, question_id, selected_option_id, va
 SELECT 'SABIRNA_TACKA', (SELECT id FROM question WHERE code = 'ALU_DECLARATION_PRODUCT' LIMIT 1), NULL, 'ALU_PRODUCTS_OWN_SECONDARY', 'ALU_PRODUCTS_PRECURSORS', 3
 WHERE NOT EXISTS (SELECT 1 FROM step_route_rule WHERE from_step_code = 'SABIRNA_TACKA' AND value_text_equals = 'ALU_PRODUCTS_OWN_SECONDARY');
 
+-- Products flow: drugi prolaz kroz SABIRNA_TACKA (nakon precursors + druga el. energija) → additional questions
 INSERT INTO step_route_rule (from_step_code, question_id, selected_option_id, value_text_equals, to_step_code, priority)
-SELECT 'SABIRNA_TACKA', (SELECT id FROM question WHERE code = 'ALU_DECLARATION_PRODUCT' LIMIT 1), NULL, 'ALU_UNWROUGHT_DIRECT', 'ALU_UNWROUGHT_ADDITIONAL', 4
+SELECT 'SABIRNA_TACKA', (SELECT id FROM question WHERE code = 'ALU_DECLARATION_PRODUCT' LIMIT 1), NULL, 'ALU_PRODUCTS_ADDITIONAL', 'ALU_UNWROUGHT_ADDITIONAL', 4
+WHERE NOT EXISTS (SELECT 1 FROM step_route_rule WHERE from_step_code = 'SABIRNA_TACKA' AND value_text_equals = 'ALU_PRODUCTS_ADDITIONAL');
+
+-- Unwrought CN 7601: nakon jedine el. energije → additional questions
+INSERT INTO step_route_rule (from_step_code, question_id, selected_option_id, value_text_equals, to_step_code, priority)
+SELECT 'SABIRNA_TACKA', (SELECT id FROM question WHERE code = 'ALU_DECLARATION_PRODUCT' LIMIT 1), NULL, 'ALU_UNWROUGHT_DIRECT', 'ALU_UNWROUGHT_ADDITIONAL', 5
 WHERE NOT EXISTS (SELECT 1 FROM step_route_rule WHERE from_step_code = 'SABIRNA_TACKA' AND value_text_equals = 'ALU_UNWROUGHT_DIRECT');
 
 -- =============================================================================
--- Dodatna pitanja za neobrađeni aluminij (CN 7601) – prikazuju se nakon
--- električne energije kada je ALU_DECLARATION_PRODUCT = UNWROUGHT_CN7601.
--- Rutira se preko SabirnaTackaFlow.ALU_UNWROUGHT_DIRECT.
+-- Dodatna pitanja za neobrađeni aluminij – prikazuju se i za products (nakon
+-- drugog prolaza el. energije) i za unwrought CN 7601 (nakon jednog prolaza).
+-- Rutira se preko SabirnaTackaFlow.ALU_PRODUCTS_ADDITIONAL ili ALU_UNWROUGHT_DIRECT.
 -- =============================================================================
 INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
 VALUES (
