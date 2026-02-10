@@ -364,6 +364,40 @@ INSERT INTO default_next_step (from_step_code, to_step_code) VALUES
 ON CONFLICT (from_step_code) DO UPDATE SET to_step_code = EXCLUDED.to_step_code;
 
 -- =============================================================================
+-- REMAINING FUEL INPUT (drugi prolaz, nakon precursors + alloying)
+-- Zaseban korak da se NE brišu goriva iz prvog prolaza.
+-- =============================================================================
+INSERT INTO question (code, label, help_text, step_code, question_type, sort_order)
+VALUES (
+           'ALU_PRODUCTS_REMAINING_FUEL_ENTRY',
+           'Molimo navedite vrste goriva i količine goriva korištene u preostalim procesima obrade (zagrijavanje, peći, termička obrada, livenje, zavarivanje, završna obrada itd).',
+           'Za svako gorivo: vrsta goriva, količina, jedinica. Koristite "+ ADD ANOTHER FUEL" za više unosa.',
+           'ALU_PRODUCTS_REMAINING_FUEL_INPUT',
+           'VALUE',
+           1
+       )
+ON CONFLICT (code) DO UPDATE
+SET label = EXCLUDED.label,
+    help_text = EXCLUDED.help_text,
+    step_code = EXCLUDED.step_code,
+    question_type = EXCLUDED.question_type,
+    sort_order = EXCLUDED.sort_order;
+
+-- Alloying → remaining fuel input (umjesto ALU_PRODUCTS_FUEL_INPUT)
+UPDATE step_route_rule SET to_step_code = 'ALU_PRODUCTS_REMAINING_FUEL_INPUT'
+WHERE from_step_code = 'ALU_PRODUCTS_ALLOYING' AND to_step_code = 'ALU_PRODUCTS_FUEL_INPUT';
+
+-- Alloying percent → remaining fuel input
+INSERT INTO default_next_step (from_step_code, to_step_code) VALUES
+    ('ALU_PRODUCTS_ALLOYING_PERCENT', 'ALU_PRODUCTS_REMAINING_FUEL_INPUT')
+ON CONFLICT (from_step_code) DO UPDATE SET to_step_code = EXCLUDED.to_step_code;
+
+-- Remaining fuel → electricity (direktno, bez anode/PFC/flue gas)
+INSERT INTO default_next_step (from_step_code, to_step_code) VALUES
+    ('ALU_PRODUCTS_REMAINING_FUEL_INPUT', 'ALU_ELECTRICITY_SOURCE')
+ON CONFLICT (from_step_code) DO UPDATE SET to_step_code = EXCLUDED.to_step_code;
+
+-- =============================================================================
 -- SABIRNA TACKA (collection / convergence point)
 -- NOT displayed on the frontend. Has NO questions. Acts as a routing hub that
 -- checks answers from earlier steps (cross-step routing rules) to determine

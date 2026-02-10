@@ -76,8 +76,12 @@ public class CalculationAnswerService extends AbstractLoggingService {
         // Insert only (no find-and-update) so we can have multiple rows per (calculation_id, question_id) for fuel step.
         CalculationAnswer saved = calculationAnswerRepository.save(answer);
 
-        log.info("Calculation answer saved: id={} calcId={} questionId={}",
-                saved.getId(), calculationId, questionId);
+        String questionCode = saved.getQuestion() != null ? saved.getQuestion().getCode() : "?";
+        String optionCode = saved.getSelectedOption() != null ? saved.getSelectedOption().getCode() : null;
+        log.info("ANSWER SAVED: id={} calcId={} questionId={} questionCode={} valueText={} selectedOptionCode={} emissionFactorId={}",
+                saved.getId(), calculationId, questionId, questionCode,
+                saved.getValueText(), optionCode,
+                saved.getEmissionFactor() != null ? saved.getEmissionFactor().getId() : null);
 
         logEnd("CalculationAnswerService#upsert");
         return saved;
@@ -120,7 +124,7 @@ public class CalculationAnswerService extends AbstractLoggingService {
             return 0;
         }
         int deleted = calculationAnswerRepository.deleteByCalculation_IdAndQuestion_IdIn(calculationId, questionIds);
-        log.info("Deleted calculation answers: calcId={} questionIds={} count={}", calculationId, questionIds, deleted);
+        log.info("ANSWERS DELETED: calcId={} questionIds={} deletedCount={}", calculationId, questionIds, deleted);
         logEnd("CalculationAnswerService#deleteByCalculationIdAndQuestionIds");
         return deleted;
     }

@@ -15,6 +15,9 @@ public interface CalculationAnswerRepository extends JpaRepository<CalculationAn
 
     Optional<CalculationAnswer> findFirstByCalculation_IdAndQuestion_Id(Long calculationId, Long questionId);
 
+    /** Returns the LATEST answer for (calculation, question) — useful when a step is visited multiple times. */
+    Optional<CalculationAnswer> findTopByCalculation_IdAndQuestion_IdOrderByIdDesc(Long calculationId, Long questionId);
+
     @Modifying
     @Query("DELETE FROM CalculationAnswer c WHERE c.calculation.id = :calculationId AND c.question.id IN :questionIds")
     int deleteByCalculation_IdAndQuestion_IdIn(@Param("calculationId") Long calculationId, @Param("questionIds") List<Long> questionIds);

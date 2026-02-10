@@ -187,20 +187,13 @@ public class QuestionService extends AbstractLoggingService {
                         .orElseThrow(() -> new NotFoundException("No routing question and no default next step for: " + normalizedFromStep));
                 toStepCode = defaultNext.getToStepCode();
 
-                // ALU_PRODUCTS_FUEL_INPUT: prvi put (prije precursors) → ALU_ANODE_TYPE (full primary path);
-                // drugi put (nakon precursors) → ALU_ELECTRICITY_SOURCE (direktno na el. energiju, bez anode/PFC/flue gas).
-                if ("ALU_PRODUCTS_FUEL_INPUT".equals(normalizedFromStep) && hasPrecursorAnswer(calculationId)) {
-                    toStepCode = "ALU_ELECTRICITY_SOURCE";
-                    log.info("Products flow second pass: ALU_PRODUCTS_FUEL_INPUT -> ALU_ELECTRICITY_SOURCE (precursors done)");
-                } else {
-                    log.info("Default next step: fromStepCode={} -> toStepCode={}", normalizedFromStep, toStepCode);
-                }
+                log.info("Default next step: fromStepCode={} -> toStepCode={}", normalizedFromStep, toStepCode);
             }
         } else {
             Question routingQuestion = routingQuestionOpt.get();
-            // 2) find the answer for that routing question
+            // 2) find the LATEST answer for that routing question (latest = most recent save, handles steps visited twice)
             CalculationAnswer answer = calculationAnswerRepository
-                    .findFirstByCalculation_IdAndQuestion_Id(calculationId, routingQuestion.getId())
+                    .findTopByCalculation_IdAndQuestion_IdOrderByIdDesc(calculationId, routingQuestion.getId())
                     .orElseThrow(() -> new NotFoundException(
                             "No answer found for routing question. calculationId=" + calculationId + " questionId=" + routingQuestion.getId()
                     ));
@@ -242,16 +235,8 @@ public class QuestionService extends AbstractLoggingService {
 
             toStepCode = matchedRule.getToStepCode();
 
-            // Products put (vlastita, NE, primarni): "Imam stvarne podatke" vodi na formu goriva za proizvode
-            // (ALU_PRODUCTS_FUEL_INPUT – vrsta, količina, jedinica), ne na unwrought FUEL_INPUT (sector/subsector/emission factor).
-            if ("ALU_DATA".equals(normalizedFromStep) && "FUEL_INPUT".equals(toStepCode)
-                    && isProductsOwnNoFlow(calculationId)) {
-                toStepCode = "ALU_PRODUCTS_FUEL_INPUT";
-                log.info("Products own+NE flow: ALU_DATA (stvarne podatke) -> ALU_PRODUCTS_FUEL_INPUT");
-            } else {
-                log.info("Routing resolved: calculationId={} fromStepCode={} -> toStepCode={} ruleId={}",
-                        calculationId, normalizedFromStep, toStepCode, matchedRule.getId());
-            }
+            log.info("Routing resolved: calculationId={} fromStepCode={} -> toStepCode={} ruleId={}",
+                    calculationId, normalizedFromStep, toStepCode, matchedRule.getId());
         }
 
         // 4) fetch questions for next step (COMPLETE = no questions, wizard done)
@@ -343,7 +328,7 @@ public class QuestionService extends AbstractLoggingService {
         for (StepRouteRule rule : rules) {
             Long ruleQuestionId = rule.getQuestion().getId();
             Optional<CalculationAnswer> answerOpt = calculationAnswerRepository
-                    .findFirstByCalculation_IdAndQuestion_Id(calculationId, ruleQuestionId);
+                    .findTopByCalculation_IdAndQuestion_IdOrderByIdDesc(calculationId, ruleQuestionId);
             if (answerOpt.isEmpty()) {
                 continue; // no answer for this question – rule cannot match
             }
@@ -406,9 +391,9 @@ public class QuestionService extends AbstractLoggingService {
                 }
                 Long questionId = questionOpt.get().getId();
 
-                // Look up saved answer
+                // Look up saved answer (latest, in case step was visited twice)
                 Optional<CalculationAnswer> answerOpt = calculationAnswerRepository
-                        .findFirstByCalculation_IdAndQuestion_Id(calculationId, questionId);
+                        .findTopByCalculation_IdAndQuestion_IdOrderByIdDesc(calculationId, questionId);
                 boolean hasAnswer = answerOpt.isPresent();
 
                 // "!" (NONE) = no answer must exist (user has NOT been through that step)
@@ -442,28 +427,6 @@ public class QuestionService extends AbstractLoggingService {
 
         log.debug("No SabirnaTackaFlow matched for calculationId={}", calculationId);
         return null;
-    }
-
-    /** Provjeri da li su prekursori već popunjeni (ALU_PRECURSOR_ENTRY ima odgovor). */
-    private boolean hasPrecursorAnswer(Long calculationId) {
-        Optional<Question> q = questionRepository.findByCode("ALU_PRECURSOR_ENTRY");
-        if (q.isEmpty()) return false;
-        return calculationAnswerRepository.findFirstByCalculation_IdAndQuestion_Id(calculationId, q.get().getId()).isPresent();
-    }
-
-    /** Products put: vlastita proizvodnja + NE (nemam izračunate emisije). */
-    private boolean isProductsOwnNoFlow(Long calculationId) {
-        Optional<Question> qDecl = questionRepository.findByCode("ALU_DECLARATION_PRODUCT");
-        Optional<Question> qOwn = questionRepository.findByCode("ALU_OWN_EMBEDDED_EMISSIONS");
-        if (qDecl.isEmpty() || qOwn.isEmpty()) return false;
-        Optional<CalculationAnswer> aDecl = calculationAnswerRepository.findFirstByCalculation_IdAndQuestion_Id(calculationId, qDecl.get().getId());
-        Optional<CalculationAnswer> aOwn = calculationAnswerRepository.findFirstByCalculation_IdAndQuestion_Id(calculationId, qOwn.get().getId());
-        if (aDecl.isEmpty() || aOwn.isEmpty()) return false;
-        boolean isProducts = "ALU_PRODUCTS".equals(aDecl.get().getValueText())
-                || (aDecl.get().getSelectedOption() != null && "ALU_PRODUCTS".equals(aDecl.get().getSelectedOption().getCode()));
-        boolean isNo = "NO".equals(aOwn.get().getValueText())
-                || (aOwn.get().getSelectedOption() != null && "NO".equals(aOwn.get().getSelectedOption().getCode()));
-        return isProducts && isNo;
     }
 
     /**
