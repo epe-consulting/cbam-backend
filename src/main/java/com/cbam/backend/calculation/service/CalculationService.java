@@ -76,6 +76,33 @@ public class CalculationService extends AbstractLoggingService {
         return calculation;
     }
 
+    /**
+     * Returns a calculation by id only if it belongs to the current user's company (or current user is admin).
+     * This allows users in the same company to view and open each other's calculations.
+     */
+    @Transactional(readOnly = true)
+    public Calculation getByIdForCurrentUser(Long id) {
+        logStart("CalculationService#getByIdForCurrentUser");
+        Calculation calculation = calculationRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException("Calculation not found: " + id));
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || auth.getName() == null) {
+            throw new UnauthorizedException("Not authenticated");
+        }
+        boolean isAdmin = auth.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+        if (!isAdmin) {
+            User currentUser = (User) userService.getUserByUsername(auth.getName());
+            Long calculationCompanyId = calculation.getCompany() != null ? calculation.getCompany().getId() : null;
+            if (currentUser == null || currentUser.getCompanyId() == null || !currentUser.getCompanyId().equals(calculationCompanyId)) {
+                log.warn("getByIdForCurrentUser: user {} attempted to access calculation id={} (companyId={})", auth.getName(), id, calculationCompanyId);
+                throw new AccessDeniedException("Access denied: you can only access calculations for your company");
+            }
+        }
+        logEnd("CalculationService#getByIdForCurrentUser");
+        return calculation;
+    }
+
     @Transactional(readOnly = true)
     public List<Calculation> getByCompanyId(Long companyId) {
         logStart("CalculationService#getByCompanyId");
@@ -85,6 +112,33 @@ public class CalculationService extends AbstractLoggingService {
         log.debug("Fetched calculations by companyId={}: count={}", companyId, list.size());
 
         logEnd("CalculationService#getByCompanyId");
+        return list;
+    }
+
+    /**
+     * Returns calculations for the given company only if the current user belongs to that company
+     * or is an admin. Otherwise throws AccessDeniedException.
+     */
+    @Transactional(readOnly = true)
+    public List<Calculation> getByCompanyIdForCurrentUser(Long companyId) {
+        logStart("CalculationService#getByCompanyIdForCurrentUser");
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || auth.getName() == null) {
+            log.warn("getByCompanyIdForCurrentUser: not authenticated");
+            throw new UnauthorizedException("Not authenticated");
+        }
+        boolean isAdmin = auth.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+        if (!isAdmin) {
+            User currentUser = (User) userService.getUserByUsername(auth.getName());
+            if (currentUser == null || currentUser.getCompanyId() == null || !companyId.equals(currentUser.getCompanyId())) {
+                log.warn("getByCompanyIdForCurrentUser: user {} attempted to access calculations for companyId={}", auth.getName(), companyId);
+                throw new AccessDeniedException("Access denied: you can only view calculations for your own company");
+            }
+        }
+        List<Calculation> list = calculationRepository.findByCompany_Id(companyId);
+        log.debug("Fetched calculations by companyId={}: count={}", companyId, list.size());
+        logEnd("CalculationService#getByCompanyIdForCurrentUser");
         return list;
     }
 
@@ -148,5 +202,24 @@ public class CalculationService extends AbstractLoggingService {
 
         logEnd("CalculationService#getByCompanyIdAndStatus");
         return list;
+    }
+
+    /**
+     * Updates wizard state: currentStep and/or status. Used after Next/Back or when marking calculation complete.
+     */
+    @Transactional
+    public Calculation updateWizardState(Long id, String currentStep, Calculation.CalculationStatus status) {
+        logStart("CalculationService#updateWizardState");
+        Calculation calculation = getByIdForCurrentUser(id);
+        if (currentStep != null && !currentStep.isBlank()) {
+            calculation.setCurrentStep(currentStep.trim());
+        }
+        if (status != null) {
+            calculation.setStatus(status);
+        }
+        Calculation saved = calculationRepository.save(calculation);
+        log.info("Calculation wizard state updated: id={} currentStep={} status={}", saved.getId(), saved.getCurrentStep(), saved.getStatus());
+        logEnd("CalculationService#updateWizardState");
+        return saved;
     }
 }

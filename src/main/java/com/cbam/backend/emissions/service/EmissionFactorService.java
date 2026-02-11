@@ -21,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 import web.dto.request.CreateEmissionFactorRequest;
 
 import java.util.List;
+import java.util.Optional;
 
 @Service
 public class EmissionFactorService extends AbstractLoggingService {
@@ -177,5 +178,75 @@ public class EmissionFactorService extends AbstractLoggingService {
         User currentUser = userRepository.findByUsername(currentUsername)
                 .orElseThrow(() -> new NotFoundException("Current user not found: " + currentUsername));
         return emissionFactorRepository.findByEmissionFactorNameAndCreatedByUserIsNullOrCreatedByUser_Id(emissionFactorName, currentUser.getId());
+    }
+
+    // --- Lookup for fuel-step dropdowns (distinct values from emission_factors, e.g. Defra data) ---
+
+    @Transactional(readOnly = true)
+    public List<String> getLookupSectors() {
+        return emissionFactorRepository.findDistinctSectors();
+    }
+
+    @Transactional(readOnly = true)
+    public List<String> getLookupSubsectors(String sector) {
+        return emissionFactorRepository.findDistinctSubsectorsBySector(sector);
+    }
+
+    @Transactional(readOnly = true)
+    public List<String> getLookupSubsubsectors(String sector, String subsector) {
+        return emissionFactorRepository.findDistinctSubsubsectorsBySectorAndSubsector(sector, subsector);
+    }
+
+    @Transactional(readOnly = true)
+    public List<String> getLookupEmissionFactorNames(String sector, String subsector, String subsubsector) {
+        return emissionFactorRepository.findDistinctEmissionFactorNamesBySectorAndSubsectorAndSubsubsector(sector, subsector, subsubsector);
+    }
+
+    @Transactional(readOnly = true)
+    public List<String> getLookupDenominators(String sector, String subsector, String subsubsector, String emissionFactorName) {
+        return emissionFactorRepository.findDistinctDenominatorsBySectorAndSubsectorAndSubsubsectorAndEmissionFactorName(
+                sector, subsector, subsubsector, emissionFactorName);
+    }
+
+    /**
+     * Resolves a single emission factor by full selection (sector, subsector, subsubsector, name, denominator)
+     * and returns its id for storing on calculation_answer.
+     */
+    @Transactional(readOnly = true)
+    public Optional<Long> findEmissionFactorIdBySelection(String sector, String subsector, String subsubsector,
+                                                          String emissionFactorName, String denominator) {
+        Optional<EmissionFactor> ef = emissionFactorRepository
+                .findFirstBySectorAndSubsectorAndSubsubsectorAndEmissionFactorNameAndDenominator_Denominator(
+                        sector, subsector, subsubsector, emissionFactorName, denominator);
+        return ef.map(EmissionFactor::getId);
+    }
+
+    /**
+     * Resolves emission factor by selection and returns id and numeric value (for formula: value × Količina).
+     */
+    @Transactional(readOnly = true)
+    public Optional<EmissionFactorLookupResult> findEmissionFactorLookupBySelection(String sector, String subsector,
+            String subsubsector, String emissionFactorName, String denominator) {
+        Optional<EmissionFactor> ef = emissionFactorRepository
+                .findFirstBySectorAndSubsectorAndSubsubsectorAndEmissionFactorNameAndDenominator_Denominator(
+                        sector, subsector, subsubsector, emissionFactorName, denominator);
+        return ef.map(e -> {
+            java.math.BigDecimal val = e.getEmissionFactorValue() != null ? e.getEmissionFactorValue().getValue() : null;
+            return new EmissionFactorLookupResult(e.getId(), val != null ? val.doubleValue() : null);
+        });
+    }
+
+    /** DTO for lookup response: id + value for formula display. */
+    public static class EmissionFactorLookupResult {
+        private final Long emissionFactorId;
+        private final Double value;
+
+        public EmissionFactorLookupResult(Long emissionFactorId, Double value) {
+            this.emissionFactorId = emissionFactorId;
+            this.value = value;
+        }
+
+        public Long getEmissionFactorId() { return emissionFactorId; }
+        public Double getValue() { return value; }
     }
 }

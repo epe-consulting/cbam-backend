@@ -81,6 +81,78 @@ databaseChangeLog:
             stripComments: false
 
   - changeSet:
+      id: pre-007-questionnaire-tables
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/pre/007-questionnaire-tables.sql
+            relativeToChangelogFile: false
+            splitStatements: false
+            stripComments: false
+
+  - changeSet:
+      id: pre-008-question-type-tables
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/pre/008-question-type-tables.sql
+            relativeToChangelogFile: false
+            splitStatements: false
+            stripComments: false
+
+  - changeSet:
+      id: pre-009-create-index
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/pre/009-create-index-and-condition.sql
+            relativeToChangelogFile: false
+            splitStatements: false
+            stripComments: false
+
+  - changeSet:
+      id: pre-010-add-question-required
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/pre/010-add-question-required.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: pre-011-seed-step-route-rules
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/pre/011-seed-step-route-rules.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: pre-012-default-next-step
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/pre/012-default-next-step.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: pre-013-calculation-step-run
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/pre/013-calculation-step-run.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+#            ------POST------
+
+  - changeSet:
       id: post-003-users-fix-sequence
       author: cbam
       changes:
@@ -110,6 +182,55 @@ databaseChangeLog:
             splitStatements: false
             stripComments: false
 
+  - changeSet:
+      id: post-006-questions-and-options
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/006-questions-and-options.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: post-007-seed-question-routing-and-rules
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/007-seed-question-routing-and-rules.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: post-008-routing-questions-is-routing
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/008-routing-questions-is-routing.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: post-009-alu-products-next-steps
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/009-alu-products-next-steps.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+#  - changeSet:
+#      id: post-009-question-data-3
+#      author: cbam
+#      changes:
+#        - sqlFile:
+#            path: db/changelog/post/content/009-question-data-3.sql
+#            relativeToChangelogFile: false
+#            splitStatements: false
+#            stripComments: false
 
 #  - changeSet:
 #      id: pre-011-create-cbam-routes-and-sessions

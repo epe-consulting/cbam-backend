@@ -1,0 +1,226 @@
+package com.cbam.backend.calculation_answer.service;
+
+import com.cbam.backend.calculation_answer.persistence.entity.CalculationAnswer;
+import com.cbam.backend.calculation_answer.repository.CalculationAnswerRepository;
+import com.cbam.backend.common.exceptions.NotFoundException;
+import com.cbam.backend.emissions.persistence.entity.EmissionFactor;
+import com.cbam.backend.emissions.repository.EmissionFactorRepository;
+import com.cbam.backend.question.persistence.entity.QuestionOption;
+import com.cbam.backend.question.repository.QuestionOptionRepository;
+import com.cbam.backend.common.service.AbstractLoggingService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+@Service
+public class CalculationAnswerService extends AbstractLoggingService {
+
+    @Autowired
+    private CalculationAnswerRepository calculationAnswerRepository;
+
+    @Autowired
+    private EmissionFactorRepository emissionFactorRepository;
+
+    @Autowired
+    private QuestionOptionRepository questionOptionRepository;
+
+    /**
+     * Creates or updates the answer for the (calculation, question) pair.
+     * This matches the unique index: (calculation_id, question_id).
+     */
+    @Transactional
+    public CalculationAnswer upsert(CalculationAnswer answer) {
+        logStart("CalculationAnswerService#upsert");
+
+        if (answer == null) {
+            log.warn("Upsert calculation answer rejected: null payload");
+            throw new IllegalArgumentException("Calculation answer is required");
+        }
+        if (answer.getCalculation() == null || answer.getCalculation().getId() == null) {
+            log.warn("Upsert calculation answer rejected: missing calculation");
+            throw new IllegalArgumentException("Calculation is required");
+        }
+        if (answer.getQuestion() == null || answer.getQuestion().getId() == null) {
+            log.warn("Upsert calculation answer rejected: missing question");
+            throw new IllegalArgumentException("Question is required");
+        }
+        if (answer.getValueText() == null) {
+            log.warn("Upsert calculation answer rejected: null valueText calcId={} questionId={}",
+                    answer.getCalculation().getId(), answer.getQuestion().getId());
+            throw new IllegalArgumentException("valueText is required");
+        }
+
+        Long calculationId = answer.getCalculation().getId();
+        Long questionId = answer.getQuestion().getId();
+        String valueText = answer.getValueText();
+
+        // Resolve emission_factor_id from API payload to entity reference for persistence
+        if (answer.getEmissionFactorId() != null) {
+            EmissionFactor ref = emissionFactorRepository.getReferenceById(answer.getEmissionFactorId());
+            answer.setEmissionFactor(ref);
+        }
+
+        // When frontend sends valueText as option code (SINGLE_CHOICE), resolve selected_option_id so next-step routing works.
+        // Constraint ck_answer_has_value requires exactly one of value_text or selected_option_id; store only selected_option_id.
+        if (valueText != null && !valueText.isBlank()) {
+            Optional<QuestionOption> option = questionOptionRepository.findByQuestion_IdAndCode(questionId, valueText.trim());
+            if (option.isPresent()) {
+                answer.setSelectedOption(option.get());
+                answer.setValueText(null);
+            }
+        }
+
+        // Insert only (no find-and-update) so we can have multiple rows per (calculation_id, question_id) for fuel step.
+        CalculationAnswer saved = calculationAnswerRepository.save(answer);
+
+        String questionCode = saved.getQuestion() != null ? saved.getQuestion().getCode() : "?";
+        String optionCode = saved.getSelectedOption() != null ? saved.getSelectedOption().getCode() : null;
+        log.info("ANSWER SAVED: id={} calcId={} questionId={} questionCode={} valueText={} selectedOptionCode={} emissionFactorId={}",
+                saved.getId(), calculationId, questionId, questionCode,
+                saved.getValueText(), optionCode,
+                saved.getEmissionFactor() != null ? saved.getEmissionFactor().getId() : null);
+
+        logEnd("CalculationAnswerService#upsert");
+        return saved;
+    }
+
+    @Transactional(readOnly = true)
+    public CalculationAnswer getById(Long id) {
+        logStart("CalculationAnswerService#getById");
+        log.debug("Fetching calculation answer id={}", id);
+
+        CalculationAnswer a = calculationAnswerRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException("Calculation answer not found: " + id));
+
+        logEnd("CalculationAnswerService#getById");
+        return a;
+    }
+
+    @Transactional(readOnly = true)
+    public CalculationAnswer getByCalculationIdAndQuestionId(Long calculationId, Long questionId) {
+        logStart("CalculationAnswerService#getByCalculationIdAndQuestionId");
+        log.debug("Fetching calculation answer calcId={} questionId={}", calculationId, questionId);
+
+        CalculationAnswer a = calculationAnswerRepository.findFirstByCalculation_IdAndQuestion_Id(calculationId, questionId)
+                .orElseThrow(() -> new NotFoundException(
+                        "Calculation answer not found for calcId=" + calculationId + " questionId=" + questionId
+                ));
+
+        logEnd("CalculationAnswerService#getByCalculationIdAndQuestionId");
+        return a;
+    }
+
+    /**
+     * Deletes all calculation_answer rows for the given calculation and question IDs (e.g. when user presses Back from a step).
+     */
+    @Transactional
+    public int deleteByCalculationIdAndQuestionIds(Long calculationId, List<Long> questionIds) {
+        logStart("CalculationAnswerService#deleteByCalculationIdAndQuestionIds");
+        if (calculationId == null || questionIds == null || questionIds.isEmpty()) {
+            logEnd("CalculationAnswerService#deleteByCalculationIdAndQuestionIds");
+            return 0;
+        }
+        int deleted = calculationAnswerRepository.deleteByCalculation_IdAndQuestion_IdIn(calculationId, questionIds);
+        log.info("ANSWERS DELETED: calcId={} questionIds={} deletedCount={}", calculationId, questionIds, deleted);
+        logEnd("CalculationAnswerService#deleteByCalculationIdAndQuestionIds");
+        return deleted;
+    }
+
+    @Transactional(readOnly = true)
+    public List<CalculationAnswer> getByCalculationId(Long calculationId) {
+        logStart("CalculationAnswerService#getByCalculationId");
+        log.debug("Fetching calculation answers calcId={}", calculationId);
+
+        List<CalculationAnswer> list = calculationAnswerRepository.findByCalculation_IdOrderByIdAsc(calculationId);
+        log.debug("Fetched calculation answers calcId={}: count={}", calculationId, list.size());
+
+        logEnd("CalculationAnswerService#getByCalculationId");
+        return list;
+    }
+
+    /**
+     * Returns all calculation_answer rows for the given calculation and question (e.g. multiple precursor entries).
+     */
+    @Transactional(readOnly = true)
+    public List<CalculationAnswer> getByCalculationIdAndQuestionIdList(Long calculationId, Long questionId) {
+        logStart("CalculationAnswerService#getByCalculationIdAndQuestionIdList");
+        log.debug("Fetching calculation answers calcId={} questionId={}", calculationId, questionId);
+
+        List<CalculationAnswer> list = calculationAnswerRepository.findByCalculation_IdAndQuestion_IdOrderByIdAsc(calculationId, questionId);
+        log.debug("Fetched calculation answers: count={}", list.size());
+
+        logEnd("CalculationAnswerService#getByCalculationIdAndQuestionIdList");
+        return list;
+    }
+
+    /**
+     * Returns calculation answers as flat maps with human-readable labels.
+     * Runs inside a transaction so lazy-loaded emissionFactor can be accessed.
+     */
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> getDetailsByCalculationId(Long calculationId) {
+        logStart("CalculationAnswerService#getDetailsByCalculationId");
+
+        List<CalculationAnswer> list = calculationAnswerRepository.findByCalculation_IdOrderByIdAsc(calculationId);
+        List<Map<String, Object>> details = new java.util.ArrayList<>();
+
+        for (CalculationAnswer a : list) {
+            Map<String, Object> row = new java.util.LinkedHashMap<>();
+            row.put("id", a.getId());
+
+            if (a.getQuestion() != null) {
+                row.put("questionCode", a.getQuestion().getCode());
+                row.put("questionLabel", a.getQuestion().getLabel());
+            } else {
+                row.put("questionCode", null);
+                row.put("questionLabel", null);
+            }
+
+            if (a.getSelectedOption() != null) {
+                row.put("answerType", "OPTION");
+                row.put("answerValue", a.getSelectedOption().getLabel());
+                row.put("answerCode", a.getSelectedOption().getCode());
+            } else {
+                row.put("answerType", "VALUE");
+                row.put("answerValue", a.getValueText());
+                row.put("answerCode", null);
+            }
+
+            // Lazy-load emission factor within this transaction
+            if (a.getEmissionFactor() != null) {
+                var ef = a.getEmissionFactor();
+                row.put("emissionFactorId", ef.getId());
+                row.put("emissionFactorName", ef.getEmissionFactorName());
+                row.put("emissionFactorSector", ef.getSector());
+                row.put("emissionFactorSubsector", ef.getSubsector());
+            } else {
+                row.put("emissionFactorId", null);
+                row.put("emissionFactorName", null);
+                row.put("emissionFactorSector", null);
+                row.put("emissionFactorSubsector", null);
+            }
+
+            row.put("createdAt", a.getCreatedAt());
+            details.add(row);
+        }
+
+        logEnd("CalculationAnswerService#getDetailsByCalculationId");
+        return details;
+    }
+
+    @Transactional(readOnly = true)
+    public List<CalculationAnswer> getByQuestionId(Long questionId) {
+        logStart("CalculationAnswerService#getByQuestionId");
+        log.debug("Fetching calculation answers questionId={}", questionId);
+
+        List<CalculationAnswer> list = calculationAnswerRepository.findByQuestion_IdOrderByIdAsc(questionId);
+        log.debug("Fetched calculation answers questionId={}: count={}", questionId, list.size());
+
+        logEnd("CalculationAnswerService#getByQuestionId");
+        return list;
+    }
+}

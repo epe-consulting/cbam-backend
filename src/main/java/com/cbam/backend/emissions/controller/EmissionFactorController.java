@@ -202,4 +202,124 @@ public class EmissionFactorController {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorResponse);
         }
     }
+
+    // --- Lookup endpoints for fuel-step dropdowns and resolving emission_factor_id ---
+
+    @GetMapping("/lookup/sectors")
+    @PreAuthorize("hasAnyRole('ADMIN', 'USER')")
+    public ResponseEntity<Map<String, Object>> getLookupSectors() {
+        try {
+            List<String> sectors = emissionFactorService.getLookupSectors();
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", true);
+            response.put("sectors", sectors);
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            Map<String, Object> errorResponse = new HashMap<>();
+            errorResponse.put("success", false);
+            errorResponse.put("message", e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorResponse);
+        }
+    }
+
+    @GetMapping("/lookup/subsectors")
+    @PreAuthorize("hasAnyRole('ADMIN', 'USER')")
+    public ResponseEntity<Map<String, Object>> getLookupSubsectors(@RequestParam String sector) {
+        try {
+            List<String> subsectors = emissionFactorService.getLookupSubsectors(sector);
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", true);
+            response.put("subsectors", subsectors);
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            Map<String, Object> errorResponse = new HashMap<>();
+            errorResponse.put("success", false);
+            errorResponse.put("message", e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorResponse);
+        }
+    }
+
+    @GetMapping("/lookup/subsubsectors")
+    @PreAuthorize("hasAnyRole('ADMIN', 'USER')")
+    public ResponseEntity<Map<String, Object>> getLookupSubsubsectors(
+            @RequestParam String sector,
+            @RequestParam String subsector) {
+        try {
+            List<String> subsubsectors = emissionFactorService.getLookupSubsubsectors(sector, subsector);
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", true);
+            response.put("subsubsectors", subsubsectors);
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            Map<String, Object> errorResponse = new HashMap<>();
+            errorResponse.put("success", false);
+            errorResponse.put("message", e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorResponse);
+        }
+    }
+
+    @GetMapping("/lookup/emission-factor-names")
+    @PreAuthorize("hasAnyRole('ADMIN', 'USER')")
+    public ResponseEntity<Map<String, Object>> getLookupEmissionFactorNames(
+            @RequestParam String sector,
+            @RequestParam String subsector,
+            @RequestParam(required = false) String subsubsector) {
+        try {
+            List<String> names = emissionFactorService.getLookupEmissionFactorNames(sector, subsector, subsubsector);
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", true);
+            response.put("emissionFactorNames", names);
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            Map<String, Object> errorResponse = new HashMap<>();
+            errorResponse.put("success", false);
+            errorResponse.put("message", e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorResponse);
+        }
+    }
+
+    @GetMapping("/lookup/denominators")
+    @PreAuthorize("hasAnyRole('ADMIN', 'USER')")
+    public ResponseEntity<Map<String, Object>> getLookupDenominators(
+            @RequestParam String sector,
+            @RequestParam String subsector,
+            @RequestParam(required = false) String subsubsector,
+            @RequestParam String emissionFactorName) {
+        try {
+            List<String> denominators = emissionFactorService.getLookupDenominators(sector, subsector, subsubsector, emissionFactorName);
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", true);
+            response.put("denominators", denominators);
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            Map<String, Object> errorResponse = new HashMap<>();
+            errorResponse.put("success", false);
+            errorResponse.put("message", e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorResponse);
+        }
+    }
+
+    @GetMapping("/lookup/id")
+    @PreAuthorize("hasAnyRole('ADMIN', 'USER')")
+    public ResponseEntity<Map<String, Object>> getLookupId(
+            @RequestParam String sector,
+            @RequestParam String subsector,
+            @RequestParam(required = false) String subsubsector,
+            @RequestParam String emissionFactorName,
+            @RequestParam String denominator) {
+        try {
+            var lookup = emissionFactorService.findEmissionFactorLookupBySelection(
+                    sector, subsector, subsubsector, emissionFactorName, denominator);
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", true);
+            response.put("emissionFactorId", lookup.map(EmissionFactorService.EmissionFactorLookupResult::getEmissionFactorId).orElse(null));
+            response.put("value", lookup.map(EmissionFactorService.EmissionFactorLookupResult::getValue).orElse(null));
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            Map<String, Object> errorResponse = new HashMap<>();
+            errorResponse.put("success", false);
+            errorResponse.put("message", e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorResponse);
+        }
+    }
 }

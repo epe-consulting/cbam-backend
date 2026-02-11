@@ -3,7 +3,9 @@ package com.cbam.backend.calculation.controller;
 import com.cbam.backend.calculation.persistence.entity.Calculation;
 import com.cbam.backend.calculation.service.CalculationService;
 import com.cbam.backend.common.exceptions.ApiException;
+import web.dto.request.UpdateCalculationWizardRequest;
 import web.dto.response.CalculationResponse;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -65,17 +67,54 @@ public class CalculationController {
         }
     }
 
+    /**
+     * Updates wizard state (currentStep and/or status). Use after Next/Back or when marking complete.
+     */
+    @PatchMapping("/{id}/wizard")
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
+    public ResponseEntity<Map<String, Object>> updateWizardState(
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateCalculationWizardRequest body
+    ) {
+        try {
+            Calculation updated = calculationService.updateWizardState(
+                    id,
+                    body.getCurrentStep(),
+                    body.getStatus()
+            );
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", true);
+            response.put("calculation", CalculationResponse.from(updated));
+            return ResponseEntity.ok(response);
+        } catch (AccessDeniedException e) {
+            Map<String, Object> errorResponse = new HashMap<>();
+            errorResponse.put("success", false);
+            errorResponse.put("message", e.getMessage());
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(errorResponse);
+        } catch (RuntimeException e) {
+            Map<String, Object> errorResponse = new HashMap<>();
+            errorResponse.put("success", false);
+            errorResponse.put("message", e.getMessage());
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse);
+        }
+    }
+
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
     public ResponseEntity<Map<String, Object>> getById(@PathVariable Long id) {
         try {
-            Calculation calculation = calculationService.getById(id);
+            Calculation calculation = calculationService.getByIdForCurrentUser(id);
 
             Map<String, Object> response = new HashMap<>();
             response.put("success", true);
             response.put("calculation", calculation);
 
             return ResponseEntity.ok(response);
+        } catch (AccessDeniedException e) {
+            Map<String, Object> errorResponse = new HashMap<>();
+            errorResponse.put("success", false);
+            errorResponse.put("message", e.getMessage());
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(errorResponse);
         } catch (RuntimeException e) {
             Map<String, Object> errorResponse = new HashMap<>();
             errorResponse.put("success", false);
@@ -88,12 +127,13 @@ public class CalculationController {
     @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
     public ResponseEntity<Map<String, Object>> getByCompanyId(@PathVariable Long companyId) {
         try {
-            List<Calculation> calculations = calculationService.getByCompanyId(companyId);
+            List<Calculation> calculations = calculationService.getByCompanyIdForCurrentUser(companyId);
+            List<CalculationResponse> list = calculations.stream().map(CalculationResponse::from).toList();
 
             Map<String, Object> response = new HashMap<>();
             response.put("success", true);
-            response.put("count", calculations.size());
-            response.put("calculations", calculations);
+            response.put("count", list.size());
+            response.put("calculations", list);
 
             return ResponseEntity.ok(response);
         } catch (RuntimeException e) {
