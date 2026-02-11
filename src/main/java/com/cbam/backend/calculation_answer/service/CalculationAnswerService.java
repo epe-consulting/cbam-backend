@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @Service
@@ -154,6 +155,61 @@ public class CalculationAnswerService extends AbstractLoggingService {
 
         logEnd("CalculationAnswerService#getByCalculationIdAndQuestionIdList");
         return list;
+    }
+
+    /**
+     * Returns calculation answers as flat maps with human-readable labels.
+     * Runs inside a transaction so lazy-loaded emissionFactor can be accessed.
+     */
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> getDetailsByCalculationId(Long calculationId) {
+        logStart("CalculationAnswerService#getDetailsByCalculationId");
+
+        List<CalculationAnswer> list = calculationAnswerRepository.findByCalculation_IdOrderByIdAsc(calculationId);
+        List<Map<String, Object>> details = new java.util.ArrayList<>();
+
+        for (CalculationAnswer a : list) {
+            Map<String, Object> row = new java.util.LinkedHashMap<>();
+            row.put("id", a.getId());
+
+            if (a.getQuestion() != null) {
+                row.put("questionCode", a.getQuestion().getCode());
+                row.put("questionLabel", a.getQuestion().getLabel());
+            } else {
+                row.put("questionCode", null);
+                row.put("questionLabel", null);
+            }
+
+            if (a.getSelectedOption() != null) {
+                row.put("answerType", "OPTION");
+                row.put("answerValue", a.getSelectedOption().getLabel());
+                row.put("answerCode", a.getSelectedOption().getCode());
+            } else {
+                row.put("answerType", "VALUE");
+                row.put("answerValue", a.getValueText());
+                row.put("answerCode", null);
+            }
+
+            // Lazy-load emission factor within this transaction
+            if (a.getEmissionFactor() != null) {
+                var ef = a.getEmissionFactor();
+                row.put("emissionFactorId", ef.getId());
+                row.put("emissionFactorName", ef.getEmissionFactorName());
+                row.put("emissionFactorSector", ef.getSector());
+                row.put("emissionFactorSubsector", ef.getSubsector());
+            } else {
+                row.put("emissionFactorId", null);
+                row.put("emissionFactorName", null);
+                row.put("emissionFactorSector", null);
+                row.put("emissionFactorSubsector", null);
+            }
+
+            row.put("createdAt", a.getCreatedAt());
+            details.add(row);
+        }
+
+        logEnd("CalculationAnswerService#getDetailsByCalculationId");
+        return details;
     }
 
     @Transactional(readOnly = true)

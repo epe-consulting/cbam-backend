@@ -155,6 +155,28 @@ public class CalculationAnswerController {
     }
 
     /**
+     * Returns calculation answers with human-readable labels for question, option, and emission factor.
+     * Used by the "Edit" view on the calculations list.
+     */
+    @GetMapping("/detail/by-calculation")
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
+    public ResponseEntity<Map<String, Object>> getDetailByCalculationId(@RequestParam @NotNull Long calculationId) {
+        try {
+            List<Map<String, Object>> details = calculationAnswerService.getDetailsByCalculationId(calculationId);
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", true);
+            response.put("count", details.size());
+            response.put("answers", details);
+            return ResponseEntity.ok(response);
+        } catch (RuntimeException e) {
+            Map<String, Object> error = new HashMap<>();
+            error.put("success", false);
+            error.put("message", e.getMessage());
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+        }
+    }
+
+    /**
      * Deletes all calculation_answer rows for the given calculation and question IDs (e.g. when user presses Back from a step).
      * Request body: { "calculationId": number, "questionIds": number[] }
      */
