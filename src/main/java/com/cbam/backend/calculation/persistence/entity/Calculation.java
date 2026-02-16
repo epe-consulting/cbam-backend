@@ -42,6 +42,9 @@ public class Calculation {
     @Column(name = "current_step", nullable = false, length = 64)
     private String currentStep = "PRODUCT_INFO";
 
+    @Column(name = "current_pass_code", length = 128)
+    private String currentPassCode;
+
     // created_at TIMESTAMPTZ NOT NULL DEFAULT now()
     @Column(name = "created_at", nullable = false)
     private OffsetDateTime createdAt;

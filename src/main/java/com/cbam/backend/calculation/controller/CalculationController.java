@@ -80,6 +80,7 @@ public class CalculationController {
             Calculation updated = calculationService.updateWizardState(
                     id,
                     body.getCurrentStep(),
+                    body.getCurrentPassCode(),
                     body.getStatus()
             );
             Map<String, Object> response = new HashMap<>();

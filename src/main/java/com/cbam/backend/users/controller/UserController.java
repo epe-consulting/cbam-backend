@@ -86,6 +86,31 @@ public class UserController {
         }
     }
 
+    /**
+     * Updates the current user's profile (email, username).
+     */
+    @PatchMapping("/me")
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
+    public ResponseEntity<Map<String, Object>> updateCurrentUser(@RequestBody Map<String, String> body) {
+        Map<String, Object> response = new HashMap<>();
+        try {
+            Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+            String currentUsername = authentication.getName();
+            User user = userService.getUserByUsername(currentUsername);
+
+            User updated = userService.updateUser(user, body.get("email"), body.get("username"));
+
+            response.put("success", true);
+            response.put("message", "Profile updated successfully");
+            response.put("user", toUserMap(updated));
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            response.put("success", false);
+            response.put("message", e.getMessage());
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
+        }
+    }
+
     @GetMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Map<String, Object>> getUserById(@PathVariable Long id) {
@@ -139,6 +164,7 @@ public class UserController {
         map.put("username", user.getUsername());
         map.put("email", user.getEmail());
         map.put("companyName", user.getCompany() != null && user.getCompany().getName() != null ? user.getCompany().getName() : "");
+        map.put("companyCountry", user.getCompany() != null && user.getCompany().getCountry() != null ? user.getCompany().getCountry() : "");
         map.put("companyId", user.getCompanyId());
         map.put("createdAt", user.getCreatedAt());
         map.put("modifiedAt", user.getModifiedAt());

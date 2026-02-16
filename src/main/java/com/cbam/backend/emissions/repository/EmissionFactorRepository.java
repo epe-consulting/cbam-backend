@@ -48,4 +48,48 @@ public interface EmissionFactorRepository extends JpaRepository<EmissionFactor, 
     List<String> findDistinctDenominatorsBySectorAndSubsectorAndSubsubsectorAndEmissionFactorName(@Param("sector") String sector, @Param("subsector") String subsector, @Param("subsubsector") String subsubsector, @Param("emissionFactorName") String emissionFactorName);
 
     Optional<EmissionFactor> findFirstBySectorAndSubsectorAndSubsubsectorAndEmissionFactorNameAndDenominator_Denominator(String sector, String subsector, String subsubsector, String emissionFactorName, String denominator);
+
+    /**
+     * Finds the grid electricity emission factor by country (subsubsector).
+     * Filters: subsubsector = country, type = 'Main', year.
+     * Only returns 'kWh (Net CV)' or 'kWh' denominators.
+     * Orders: 'kWh (Net CV)' first, 'kWh' second.
+     */
+    @Query("""
+            SELECT e FROM EmissionFactor e
+            JOIN e.emissionFactorType eft
+            JOIN e.emissionFactorValue efv
+            JOIN e.denominator d
+            WHERE e.subsubsector = :country
+              AND eft.emissionFactorType = 'Main'
+              AND efv.year = :year
+              AND d.denominator IN ('kWh (Net CV)', 'kWh')
+            ORDER BY CASE d.denominator
+                       WHEN 'kWh (Net CV)' THEN 1
+                       ELSE 2
+                     END
+            """)
+    List<EmissionFactor> findByCountryAndYear(
+            @Param("country") String country,
+            @Param("year") Integer year
+    );
+
+    /**
+     * Finds the emission factor for own-plant electricity by fuel type.
+     * Filters: emission_factor_name, type = 'Main', year, denominator = 'kWh'.
+     */
+    @Query("""
+            SELECT e FROM EmissionFactor e
+            JOIN e.emissionFactorType eft
+            JOIN e.emissionFactorValue efv
+            JOIN e.denominator d
+            WHERE e.emissionFactorName = :emissionFactorName
+              AND eft.emissionFactorType = 'Main'
+              AND efv.year = :year
+              AND d.denominator = 'kWh'
+            """)
+    Optional<EmissionFactor> findByFuelNameAndYear(
+            @Param("emissionFactorName") String emissionFactorName,
+            @Param("year") Integer year
+    );
 }

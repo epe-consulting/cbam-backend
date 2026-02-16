@@ -65,6 +65,9 @@ public class CalculationAnswer {
     @Transient
     private Long emissionFactorId;
 
+    @Column(name = "pass_code", length = 128)
+    private String passCode;
+
     @Column(name = "created_at", nullable = false)
     private OffsetDateTime createdAt;
 

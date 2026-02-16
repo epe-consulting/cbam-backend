@@ -8,6 +8,7 @@ import com.cbam.backend.common.service.AbstractLoggingService;
 import com.cbam.backend.users.persistence.entity.User;
 import com.cbam.backend.users.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationContext;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -24,6 +25,9 @@ public class CalculationService extends AbstractLoggingService {
 
     @Autowired
     private UserService userService;
+
+    @Autowired
+    private ApplicationContext applicationContext;
 
     @Transactional
     public Calculation create(Calculation calculation) {
@@ -205,20 +209,40 @@ public class CalculationService extends AbstractLoggingService {
     }
 
     /**
-     * Updates wizard state: currentStep and/or status. Used after Next/Back or when marking calculation complete.
+     * Updates wizard state: currentStep, currentPassCode, and/or status.
+     * Used after Next/Back or when marking calculation complete.
+     * When status transitions to COMPLETED, triggers emission computation via CalculationResultService.
      */
     @Transactional
-    public Calculation updateWizardState(Long id, String currentStep, Calculation.CalculationStatus status) {
+    public Calculation updateWizardState(Long id, String currentStep, String currentPassCode, Calculation.CalculationStatus status) {
         logStart("CalculationService#updateWizardState");
         Calculation calculation = getByIdForCurrentUser(id);
         if (currentStep != null && !currentStep.isBlank()) {
             calculation.setCurrentStep(currentStep.trim());
+            if ("COMPLETE".equals(currentStep.trim()) && status == null) {
+                status = Calculation.CalculationStatus.COMPLETED;
+            }
+        }
+        if (currentPassCode != null) {
+            calculation.setCurrentPassCode(currentPassCode.isBlank() ? null : currentPassCode.trim());
         }
         if (status != null) {
             calculation.setStatus(status);
         }
         Calculation saved = calculationRepository.save(calculation);
-        log.info("Calculation wizard state updated: id={} currentStep={} status={}", saved.getId(), saved.getCurrentStep(), saved.getStatus());
+        log.info("Calculation wizard state updated: id={} currentStep={} currentPassCode={} status={}", saved.getId(), saved.getCurrentStep(), saved.getCurrentPassCode(), saved.getStatus());
+
+        if (status == Calculation.CalculationStatus.COMPLETED) {
+            try {
+                var resultService = applicationContext.getBean(
+                        com.cbam.backend.calculation_result.service.CalculationResultService.class);
+                resultService.computeAndStore(saved.getId());
+                log.info("Emission computation completed for calculationId={}", saved.getId());
+            } catch (Exception e) {
+                log.error("Emission computation FAILED for calculationId={}: {}", saved.getId(), e.getMessage(), e);
+            }
+        }
+
         logEnd("CalculationService#updateWizardState");
         return saved;
     }

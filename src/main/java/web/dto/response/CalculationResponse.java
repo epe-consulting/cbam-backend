@@ -15,6 +15,7 @@ public class CalculationResponse {
     private Long id;
     private Calculation.CalculationStatus status;
     private String currentStep;
+    private String currentPassCode;
     private OffsetDateTime createdAt;
     private OffsetDateTime modifiedAt;
 
@@ -24,6 +25,7 @@ public class CalculationResponse {
                 entity.getId(),
                 entity.getStatus(),
                 entity.getCurrentStep(),
+                entity.getCurrentPassCode(),
                 entity.getCreatedAt(),
                 entity.getModifiedAt()
         );

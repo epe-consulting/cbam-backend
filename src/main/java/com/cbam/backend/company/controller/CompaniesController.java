@@ -2,11 +2,16 @@ package com.cbam.backend.company.controller;
 
 import com.cbam.backend.company.persistence.entity.Companies;
 import com.cbam.backend.company.service.CompaniesService;
+import com.cbam.backend.users.persistence.entity.User;
+import com.cbam.backend.users.service.UserService;
 import jakarta.validation.constraints.NotBlank;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
@@ -22,11 +27,16 @@ public class CompaniesController {
     @Autowired
     private CompaniesService companiesService;
 
+    @Autowired
+    private UserService userService;
+
     @PostMapping("/create")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<Map<String, Object>> createCompany(@RequestParam @NotBlank String name) {
+    public ResponseEntity<Map<String, Object>> createCompany(
+            @RequestParam @NotBlank String name,
+            @RequestParam(required = false) String country) {
         try {
-            Companies company = companiesService.createCompany(name);
+            Companies company = companiesService.createCompany(name, country);
 
             Map<String, Object> response = new HashMap<>();
             response.put("success", true);
@@ -34,6 +44,7 @@ public class CompaniesController {
             response.put("company", Map.of(
                     "id", company.getId(),
                     "name", company.getName(),
+                    "country", company.getCountry() != null ? company.getCountry() : "",
                     "createdAt", company.getCreatedAt(),
                     "modifiedAt", company.getModifiedAt()
             ));
@@ -83,6 +94,54 @@ public class CompaniesController {
             errorResponse.put("success", false);
             errorResponse.put("message", e.getMessage());
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse);
+        }
+    }
+
+    /**
+     * Updates a company. Users can update their own company; admins can update any company.
+     */
+    @PatchMapping("/{id}")
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
+    public ResponseEntity<Map<String, Object>> updateCompany(
+            @PathVariable Long id,
+            @RequestBody Map<String, String> body) {
+        try {
+            Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+            boolean isAdmin = auth.getAuthorities().stream()
+                    .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+            if (!isAdmin) {
+                User currentUser = userService.getUserByUsername(auth.getName());
+                if (currentUser.getCompanyId() == null || !currentUser.getCompanyId().equals(id)) {
+                    throw new AccessDeniedException("You can only update your own company");
+                }
+            }
+
+            Companies company = companiesService.updateCompany(
+                    id,
+                    body.get("name"),
+                    body.get("country"));
+
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", true);
+            response.put("message", "Company updated successfully");
+            response.put("company", Map.of(
+                    "id", company.getId(),
+                    "name", company.getName(),
+                    "country", company.getCountry() != null ? company.getCountry() : "",
+                    "createdAt", company.getCreatedAt(),
+                    "modifiedAt", company.getModifiedAt()
+            ));
+            return ResponseEntity.ok(response);
+        } catch (AccessDeniedException e) {
+            Map<String, Object> error = new HashMap<>();
+            error.put("success", false);
+            error.put("message", e.getMessage());
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(error);
+        } catch (RuntimeException e) {
+            Map<String, Object> error = new HashMap<>();
+            error.put("success", false);
+            error.put("message", e.getMessage());
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
         }
     }
 
