@@ -26,6 +26,9 @@ public class Companies {
     @Column(nullable = false)
     private String name;
 
+    @Column(name = "country")
+    private String country;
+
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 

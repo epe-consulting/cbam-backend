@@ -74,8 +74,26 @@ public class CalculationAnswerService extends AbstractLoggingService {
             }
         }
 
-        // Insert only (no find-and-update) so we can have multiple rows per (calculation_id, question_id) for fuel step.
-        CalculationAnswer saved = calculationAnswerRepository.save(answer);
+        // Pass-code-aware dedup: if passCode is set, find existing answer for (calc, question, passCode) and update it.
+        // If passCode is null, always insert a new row (supports multi-entry fuel steps).
+        CalculationAnswer saved;
+        String passCode = answer.getPassCode();
+        if (passCode != null && !passCode.isBlank()) {
+            List<CalculationAnswer> existing = calculationAnswerRepository
+                    .findByCalculationIdAndQuestionIdAndPassCode(calculationId, questionId, passCode);
+            if (!existing.isEmpty()) {
+                CalculationAnswer toUpdate = existing.get(existing.size() - 1);
+                toUpdate.setValueText(answer.getValueText());
+                toUpdate.setSelectedOption(answer.getSelectedOption());
+                toUpdate.setEmissionFactor(answer.getEmissionFactor());
+                toUpdate.setPassCode(passCode);
+                saved = calculationAnswerRepository.save(toUpdate);
+            } else {
+                saved = calculationAnswerRepository.save(answer);
+            }
+        } else {
+            saved = calculationAnswerRepository.save(answer);
+        }
 
         String questionCode = saved.getQuestion() != null ? saved.getQuestion().getCode() : "?";
         String optionCode = saved.getSelectedOption() != null ? saved.getSelectedOption().getCode() : null;
@@ -204,6 +222,7 @@ public class CalculationAnswerService extends AbstractLoggingService {
                 row.put("emissionFactorSubsector", null);
             }
 
+            row.put("passCode", a.getPassCode());
             row.put("createdAt", a.getCreatedAt());
             details.add(row);
         }

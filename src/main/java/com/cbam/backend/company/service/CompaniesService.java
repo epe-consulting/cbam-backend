@@ -18,7 +18,7 @@ public class CompaniesService extends AbstractLoggingService {
     private CompaniesRepository companiesRepository;
 
     @Transactional
-    public Companies createCompany(String name) {
+    public Companies createCompany(String name, String country) {
         if (name == null || name.isBlank()) {
             log.warn("Create company rejected: blank name");
             throw new IllegalArgumentException("Company name is required");
@@ -33,9 +33,12 @@ public class CompaniesService extends AbstractLoggingService {
 
         Companies company = new Companies();
         company.setName(normalizedName);
+        if (country != null && !country.isBlank()) {
+            company.setCountry(country.trim());
+        }
 
         Companies saved = companiesRepository.save(company);
-        log.info("Company created: id={} name={}", saved.getId(), saved.getName());
+        log.info("Company created: id={} name={} country={}", saved.getId(), saved.getName(), saved.getCountry());
         return saved;
     }
 
@@ -48,6 +51,27 @@ public class CompaniesService extends AbstractLoggingService {
     public Companies getById(Long id) {
         return companiesRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException("Company not found: " + id));
+    }
+
+    @Transactional
+    public Companies updateCompany(Long id, String name, String country) {
+        Companies company = companiesRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException("Company not found: " + id));
+
+        if (name != null && !name.isBlank()) {
+            String normalizedName = name.trim();
+            if (!normalizedName.equals(company.getName()) && companiesRepository.existsByName(normalizedName)) {
+                throw new ConflictException("Company name already exists: " + normalizedName);
+            }
+            company.setName(normalizedName);
+        }
+        if (country != null) {
+            company.setCountry(country.isBlank() ? null : country.trim());
+        }
+
+        Companies saved = companiesRepository.save(company);
+        log.info("Company updated: id={} name={} country={}", saved.getId(), saved.getName(), saved.getCountry());
+        return saved;
     }
 
     @Transactional(readOnly = true)

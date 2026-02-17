@@ -18,6 +18,13 @@ public class UpdateCalculationWizardRequest {
     private String currentStep;
 
     /**
+     * Current pass code (e.g. PRIMARY, SECONDARY). Optional on PATCH; if null, not updated.
+     * Use empty string "" to explicitly clear the pass code.
+     */
+    @Size(max = 128)
+    private String currentPassCode;
+
+    /**
      * Calculation status (DRAFT, IN_PROGRESS, COMPLETED, CANCELLED). Optional on PATCH; if null, not updated.
      */
     private Calculation.CalculationStatus status;

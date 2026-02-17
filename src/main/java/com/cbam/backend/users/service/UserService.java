@@ -86,6 +86,27 @@ public class UserService extends AbstractLoggingService {
                 .orElseThrow(() -> new NotFoundException("User not found: " + id));
     }
 
+    @Transactional
+    public User updateUser(User user, String email, String username) {
+        if (email != null && !email.isBlank()) {
+            String trimmedEmail = email.trim();
+            if (!trimmedEmail.equals(user.getEmail()) && userRepository.existsByEmail(trimmedEmail)) {
+                throw new RuntimeException("Email already exists: " + trimmedEmail);
+            }
+            user.setEmail(trimmedEmail);
+        }
+        if (username != null && !username.isBlank()) {
+            String trimmedUsername = username.trim();
+            if (!trimmedUsername.equals(user.getUsername()) && userRepository.existsByUsername(trimmedUsername)) {
+                throw new RuntimeException("Username already exists: " + trimmedUsername);
+            }
+            user.setUsername(trimmedUsername);
+        }
+        User saved = userRepository.save(user);
+        log.info("User updated: id={} username={} email={}", saved.getId(), saved.getUsername(), saved.getEmail());
+        return saved;
+    }
+
     @Transactional(readOnly = true)
     public Object getByEmail(String email) {
         log.debug("Fetching user email={}", email);
