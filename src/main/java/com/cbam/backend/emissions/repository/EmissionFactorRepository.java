@@ -75,6 +75,28 @@ public interface EmissionFactorRepository extends JpaRepository<EmissionFactor, 
     );
 
     /**
+     * Fallback: finds the grid electricity emission factor by country (subsubsector)
+     * using the latest available year when the exact year has no data.
+     */
+    @Query("""
+            SELECT e FROM EmissionFactor e
+            JOIN e.emissionFactorType eft
+            JOIN e.emissionFactorValue efv
+            JOIN e.denominator d
+            WHERE e.subsubsector = :country
+              AND eft.emissionFactorType = 'Main'
+              AND d.denominator IN ('kWh (Net CV)', 'kWh')
+            ORDER BY efv.year DESC,
+                     CASE d.denominator
+                       WHEN 'kWh (Net CV)' THEN 1
+                       ELSE 2
+                     END
+            """)
+    List<EmissionFactor> findByCountryLatest(
+            @Param("country") String country
+    );
+
+    /**
      * Finds the emission factor for own-plant electricity by fuel type.
      * Filters: emission_factor_name, type = 'Main', year, denominator = 'kWh'.
      */

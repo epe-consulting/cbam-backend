@@ -152,6 +152,12 @@ public class CalculationResultService extends AbstractLoggingService {
             return processOwnPlantFormula(formula, calculation, allAnswers, reportYear);
         }
 
+        // Gate conditional formula pairs: only run the variant that matches the user's selection
+        if (!shouldRunConditionalFormula(formula.getCode(), allAnswers)) {
+            log.debug("Skipping conditional formula {} (selection does not match)", formula.getCode());
+            return Collections.emptyList();
+        }
+
         return processStandardFormula(formula, calculation, allAnswers, reportYear, country);
     }
 
@@ -262,6 +268,57 @@ public class CalculationResultService extends AbstractLoggingService {
     private boolean isCountryBasedFormula(String code) {
         return "ALU_GRID_ELECTRICITY_EMISSIONS".equals(code)
                 || "ALU_PPA_ELECTRICITY_EMISSIONS_NO_EF".equals(code);
+    }
+
+    /**
+     * For formulas that come in conditional pairs (e.g. with-carbon vs default),
+     * check whether the user's selection actually matches this formula variant.
+     * Returns true if the formula is NOT conditional, or if the selection matches.
+     */
+    private boolean shouldRunConditionalFormula(String formulaCode, List<CalculationAnswer> allAnswers) {
+        switch (formulaCode) {
+            // Flue gas: SODA_ASH vs LIMESTONE vs NOTHING
+            case "ALU_FLUE_GAS_SODA_ASH":
+                return "SODA_ASH".equals(getAnswerOptionCode(allAnswers, "ALU_FLUE_GAS_TREATMENT"));
+            case "ALU_FLUE_GAS_LIMESTONE":
+                return "LIMESTONE".equals(getAnswerOptionCode(allAnswers, "ALU_FLUE_GAS_TREATMENT"));
+
+            // Pre-baked anodes: with carbon % (YES) vs default (NO)
+            case "ALU_ANODE_PREBAKED_WITH_CARBON":
+                return "YES".equals(getAnswerOptionCode(allAnswers, "ALU_HAS_CARBON_PERCENT"));
+            case "ALU_ANODE_PREBAKED_DEFAULT":
+                return "NO".equals(getAnswerOptionCode(allAnswers, "ALU_HAS_CARBON_PERCENT"));
+
+            // Söderberg anodes: with carbon % (YES) vs default (NO)
+            case "ALU_ANODE_SODERBERG_WITH_CARBON":
+                return "YES".equals(getAnswerOptionCode(allAnswers, "ALU_SODERBERG_HAS_CARBON_PERCENT"));
+            case "ALU_ANODE_SODERBERG_DEFAULT":
+                return "NO".equals(getAnswerOptionCode(allAnswers, "ALU_SODERBERG_HAS_CARBON_PERCENT"));
+
+            // Secondary aluminium embedded: with value (YES) vs default (NO)
+            case "ALU_SECONDARY_EMBEDDED_WITH_VALUE":
+                return "YES".equals(getAnswerOptionCode(allAnswers, "ALU_SECONDARY_EMBEDDED_EMISSIONS"));
+            case "ALU_SECONDARY_EMBEDDED_DEFAULT":
+                return "NO".equals(getAnswerOptionCode(allAnswers, "ALU_SECONDARY_EMBEDDED_EMISSIONS"));
+
+            // External suppliers embedded: with value (YES) vs default (NO)
+            case "ALU_EXTERNAL_EMBEDDED_WITH_VALUE":
+                return "YES".equals(getAnswerOptionCode(allAnswers, "ALU_EXTERNAL_EMBEDDED_DATA"));
+            case "ALU_EXTERNAL_EMBEDDED_DEFAULT":
+                return "NO".equals(getAnswerOptionCode(allAnswers, "ALU_EXTERNAL_EMBEDDED_DATA"));
+
+            default:
+                return true; // not a conditional formula — always run
+        }
+    }
+
+    /** Look up the option code selected by the user for a given question code. */
+    private String getAnswerOptionCode(List<CalculationAnswer> allAnswers, String questionCode) {
+        return allAnswers.stream()
+                .filter(a -> a.getQuestion() != null && questionCode.equals(a.getQuestion().getCode()))
+                .findFirst()
+                .map(CalculationAnswer::getValueText)
+                .orElse(null);
     }
 
     // ---------------------------------------------------------------
@@ -494,15 +551,21 @@ public class CalculationResultService extends AbstractLoggingService {
             return null;
         }
 
+        // Try exact year first, then fall back to latest available year
         List<EmissionFactor> efs = emissionFactorRepository.findByCountryAndYear(country, reportYear);
         if (efs.isEmpty()) {
-            log.warn("No grid EF found for country='{}' year={}", country, reportYear);
+            log.debug("No grid EF found for country='{}' year={}, trying latest available", country, reportYear);
+            efs = emissionFactorRepository.findByCountryLatest(country);
+        }
+        if (efs.isEmpty()) {
+            log.warn("No grid EF found for country='{}' (any year)", country);
             return null;
         }
 
         EmissionFactor ef = efs.get(0);
         BigDecimal val = ef.getEmissionFactorValue() != null ? ef.getEmissionFactorValue().getValue() : null;
-        log.debug("Country-based EF: country={} year={} value={}", country, reportYear, val);
+        log.debug("Country-based EF: country={} year={} value={}", country,
+                ef.getEmissionFactorValue() != null ? ef.getEmissionFactorValue().getYear() : "?", val);
         return val;
     }
 

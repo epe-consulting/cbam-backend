@@ -304,6 +304,36 @@ databaseChangeLog:
             splitStatements: true
             stripComments: false
 
+  - changeSet:
+      id: pre-019-add-energy-mix-pct
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/pre/019-add-energy-mix-pct.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: post-013-seed-aib-electricity-factors
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/013-seed-aib-electricity-factors.sql
+            relativeToChangelogFile: false
+            splitStatements: false
+            stripComments: false
+
+  - changeSet:
+      id: post-014-set-existing-companies-country
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/014-set-existing-companies-country.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
 #  - changeSet:
 #      id: post-009-question-data-3
 #      author: cbam

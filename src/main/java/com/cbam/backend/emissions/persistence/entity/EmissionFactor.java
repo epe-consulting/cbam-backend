@@ -47,6 +47,15 @@ public class EmissionFactor {
     @JoinColumn(name = "emission_factor_value_id")
     private EmissionFactorValue emissionFactorValue;
 
+    @Column(name = "renewable_pct")
+    private java.math.BigDecimal renewablePct;
+
+    @Column(name = "fossil_pct")
+    private java.math.BigDecimal fossilPct;
+
+    @Column(name = "nuclear_pct")
+    private java.math.BigDecimal nuclearPct;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "created_by_user_id")
     private User createdByUser;
