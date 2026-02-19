@@ -54,7 +54,7 @@ public class CompaniesService extends AbstractLoggingService {
     }
 
     @Transactional
-    public Companies updateCompany(Long id, String name, String country) {
+    public Companies updateCompany(Long id, String name, String country, String registrationNumber, String contactPerson) {
         Companies company = companiesRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException("Company not found: " + id));
 
@@ -67,6 +67,12 @@ public class CompaniesService extends AbstractLoggingService {
         }
         if (country != null) {
             company.setCountry(country.isBlank() ? null : country.trim());
+        }
+        if (registrationNumber != null) {
+            company.setRegistrationNumber(registrationNumber.isBlank() ? null : registrationNumber.trim());
+        }
+        if (contactPerson != null) {
+            company.setContactPerson(contactPerson.isBlank() ? null : contactPerson.trim());
         }
 
         Companies saved = companiesRepository.save(company);
