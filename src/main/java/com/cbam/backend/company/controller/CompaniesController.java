@@ -41,13 +41,7 @@ public class CompaniesController {
             Map<String, Object> response = new HashMap<>();
             response.put("success", true);
             response.put("message", "Company created successfully");
-            response.put("company", Map.of(
-                    "id", company.getId(),
-                    "name", company.getName(),
-                    "country", company.getCountry() != null ? company.getCountry() : "",
-                    "createdAt", company.getCreatedAt(),
-                    "modifiedAt", company.getModifiedAt()
-            ));
+            response.put("company", toCompanyMap(company));
 
             return ResponseEntity.status(HttpStatus.CREATED).body(response);
         } catch (RuntimeException e) {
@@ -119,18 +113,14 @@ public class CompaniesController {
             Companies company = companiesService.updateCompany(
                     id,
                     body.get("name"),
-                    body.get("country"));
+                    body.get("country"),
+                    body.get("registrationNumber"),
+                    body.get("contactPerson"));
 
             Map<String, Object> response = new HashMap<>();
             response.put("success", true);
             response.put("message", "Company updated successfully");
-            response.put("company", Map.of(
-                    "id", company.getId(),
-                    "name", company.getName(),
-                    "country", company.getCountry() != null ? company.getCountry() : "",
-                    "createdAt", company.getCreatedAt(),
-                    "modifiedAt", company.getModifiedAt()
-            ));
+            response.put("company", toCompanyMap(company));
             return ResponseEntity.ok(response);
         } catch (AccessDeniedException e) {
             Map<String, Object> error = new HashMap<>();
@@ -162,5 +152,17 @@ public class CompaniesController {
             errorResponse.put("message", e.getMessage());
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse);
         }
+    }
+
+    private Map<String, Object> toCompanyMap(Companies company) {
+        Map<String, Object> map = new HashMap<>();
+        map.put("id", company.getId());
+        map.put("name", company.getName());
+        map.put("country", company.getCountry() != null ? company.getCountry() : "");
+        map.put("registrationNumber", company.getRegistrationNumber() != null ? company.getRegistrationNumber() : "");
+        map.put("contactPerson", company.getContactPerson() != null ? company.getContactPerson() : "");
+        map.put("createdAt", company.getCreatedAt());
+        map.put("modifiedAt", company.getModifiedAt());
+        return map;
     }
 }

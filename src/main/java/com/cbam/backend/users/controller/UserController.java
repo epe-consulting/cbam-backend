@@ -1,6 +1,7 @@
 package com.cbam.backend.users.controller;
 
 import web.dto.request.CreateUserRequest;
+import com.cbam.backend.company.persistence.entity.Companies;
 import com.cbam.backend.users.persistence.entity.User;
 import com.cbam.backend.users.service.UserService;
 import jakarta.validation.Valid;
@@ -163,8 +164,11 @@ public class UserController {
         map.put("id", user.getId());
         map.put("username", user.getUsername());
         map.put("email", user.getEmail());
-        map.put("companyName", user.getCompany() != null && user.getCompany().getName() != null ? user.getCompany().getName() : "");
-        map.put("companyCountry", user.getCompany() != null && user.getCompany().getCountry() != null ? user.getCompany().getCountry() : "");
+        Companies c = user.getCompany();
+        map.put("companyName", c != null && c.getName() != null ? c.getName() : "");
+        map.put("companyCountry", c != null && c.getCountry() != null ? c.getCountry() : "");
+        map.put("companyRegistrationNumber", c != null && c.getRegistrationNumber() != null ? c.getRegistrationNumber() : "");
+        map.put("companyContactPerson", c != null && c.getContactPerson() != null ? c.getContactPerson() : "");
         map.put("companyId", user.getCompanyId());
         map.put("createdAt", user.getCreatedAt());
         map.put("modifiedAt", user.getModifiedAt());

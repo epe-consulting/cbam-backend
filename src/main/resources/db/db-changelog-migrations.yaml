@@ -334,6 +334,26 @@ databaseChangeLog:
             splitStatements: true
             stripComments: false
 
+  - changeSet:
+      id: pre-020-add-company-registration-contact
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/pre/020-add-company-registration-contact.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: pre-021-create-installations-table
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/pre/021-create-installations-table.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
 #  - changeSet:
 #      id: post-009-question-data-3
 #      author: cbam
