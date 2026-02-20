@@ -354,6 +354,26 @@ databaseChangeLog:
             splitStatements: true
             stripComments: false
 
+  - changeSet:
+      id: pre-022-fix-emissions-input-routing
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/pre/022-fix-emissions-input-routing.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: post-015-seed-emissions-input-formula
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/015-seed-emissions-input-formula.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
 #  - changeSet:
 #      id: post-009-question-data-3
 #      author: cbam
