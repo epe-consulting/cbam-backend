@@ -115,6 +115,20 @@ public class CalculationResultService extends AbstractLoggingService {
             }
         }
 
+        Map<String, Long> stepMinAnswerId = new HashMap<>();
+        for (CalculationAnswer a : allAnswers) {
+            String sc = a.getQuestion() != null ? a.getQuestion().getStepCode() : null;
+            if (sc != null) {
+                stepMinAnswerId.merge(sc, a.getId(), Math::min);
+            }
+        }
+        allItems.sort(Comparator.comparingLong(item -> {
+            CalculationFormula f = item.getFormula();
+            return f != null && f.getStepCode() != null
+                    ? stepMinAnswerId.getOrDefault(f.getStepCode(), Long.MAX_VALUE)
+                    : Long.MAX_VALUE;
+        }));
+
         BigDecimal total = allItems.stream()
                 .map(CalculationResultItem::getResultValue)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
