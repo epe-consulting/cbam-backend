@@ -209,6 +209,34 @@ public class CalculationService extends AbstractLoggingService {
     }
 
     /**
+     * Deletes a calculation by id, only if it belongs to the current user's company (or user is admin).
+     * All related data (answers, results, products, step runs) is cascade-deleted by the database.
+     */
+    @Transactional
+    public void deleteByIdForCurrentUser(Long id) {
+        logStart("CalculationService#deleteByIdForCurrentUser");
+        Calculation calculation = calculationRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException("Calculation not found: " + id));
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || auth.getName() == null) {
+            throw new UnauthorizedException("Not authenticated");
+        }
+        boolean isAdmin = auth.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+        if (!isAdmin) {
+            User currentUser = (User) userService.getUserByUsername(auth.getName());
+            Long calculationCompanyId = calculation.getCompany() != null ? calculation.getCompany().getId() : null;
+            if (currentUser == null || currentUser.getCompanyId() == null || !currentUser.getCompanyId().equals(calculationCompanyId)) {
+                log.warn("deleteByIdForCurrentUser: user {} attempted to delete calculation id={} (companyId={})", auth.getName(), id, calculationCompanyId);
+                throw new AccessDeniedException("Access denied: you can only delete calculations for your company");
+            }
+        }
+        calculationRepository.deleteById(id);
+        log.info("Calculation deleted: id={}", id);
+        logEnd("CalculationService#deleteByIdForCurrentUser");
+    }
+
+    /**
      * Updates wizard state: currentStep, currentPassCode, and/or status.
      * Used after Next/Back or when marking calculation complete.
      * When status transitions to COMPLETED, triggers emission computation via CalculationResultService.
