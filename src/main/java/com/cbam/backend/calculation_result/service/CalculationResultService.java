@@ -115,18 +115,32 @@ public class CalculationResultService extends AbstractLoggingService {
             }
         }
 
-        Map<String, Long> stepMinAnswerId = new HashMap<>();
+        // Sort results in chronological input order. For multi-visit steps (e.g. grid
+        // visited 3 times), each entry should appear at the position of its actual answer,
+        // not bunched together. Pick one representative question per step (lowest ID) and
+        // collect its answers in order; answer N becomes the sort key for entry N.
+        Map<String, Long> firstQuestionPerStep = new HashMap<>();
         for (CalculationAnswer a : allAnswers) {
             String sc = a.getQuestion() != null ? a.getQuestion().getStepCode() : null;
             if (sc != null) {
-                stepMinAnswerId.merge(sc, a.getId(), Math::min);
+                firstQuestionPerStep.merge(sc, a.getQuestion().getId(), Math::min);
+            }
+        }
+        Map<String, List<Long>> stepEntryAnswerIds = new HashMap<>();
+        for (CalculationAnswer a : allAnswers) {
+            String sc = a.getQuestion() != null ? a.getQuestion().getStepCode() : null;
+            if (sc == null) continue;
+            if (a.getQuestion().getId().equals(firstQuestionPerStep.get(sc))) {
+                stepEntryAnswerIds.computeIfAbsent(sc, k -> new ArrayList<>()).add(a.getId());
             }
         }
         allItems.sort(Comparator.comparingLong(item -> {
             CalculationFormula f = item.getFormula();
-            return f != null && f.getStepCode() != null
-                    ? stepMinAnswerId.getOrDefault(f.getStepCode(), Long.MAX_VALUE)
-                    : Long.MAX_VALUE;
+            if (f == null || f.getStepCode() == null) return Long.MAX_VALUE;
+            List<Long> entryIds = stepEntryAnswerIds.get(f.getStepCode());
+            if (entryIds == null) return Long.MAX_VALUE;
+            int entryIdx = item.getEntryIndex() != null ? item.getEntryIndex() : 0;
+            return entryIdx < entryIds.size() ? entryIds.get(entryIdx) : Long.MAX_VALUE;
         }));
 
         BigDecimal total = allItems.stream()
@@ -177,6 +191,9 @@ public class CalculationResultService extends AbstractLoggingService {
 
     // ---------------------------------------------------------------
     // STANDARD FORMULA (has formula_input rows, resolved from answers)
+    // Entry-aware: when a step is visited multiple times (e.g. BOTH
+    // path visits GRID 3x), each visit's answers produce a separate
+    // result item.
     // ---------------------------------------------------------------
     private List<CalculationResultItem> processStandardFormula(
             CalculationFormula formula,
@@ -196,46 +213,54 @@ public class CalculationResultService extends AbstractLoggingService {
         List<CalculationResultItem> items = new ArrayList<>();
 
         for (String passCode : passCodes) {
-            Map<String, BigDecimal> variables = new LinkedHashMap<>();
-            boolean allResolved = true;
+            int entryCount = determineEntryCount(formula, inputs, allAnswers, passCode);
 
-            for (CalculationFormulaInput input : inputs) {
-                BigDecimal value = resolveStandardVariable(
-                        input, formula, calculation, allAnswers, passCode, reportYear, country);
-                if (value == null) {
-                    log.debug("Formula {} variable {} could not be resolved (passCode={}, questionId={})",
-                            formula.getCode(), input.getVariableName(), passCode,
-                            input.getQuestion() != null ? input.getQuestion().getId() : "null");
-                    allResolved = false;
-                    break;
-                }
-                variables.put(input.getVariableName(), value);
-            }
-
-            if (!allResolved || variables.isEmpty()) {
-                log.debug("Formula {} skipped: allResolved={} variables={}", formula.getCode(), allResolved, variables.keySet());
-                continue;
-            }
-
-            // Resolve dynamic variables not in formula_input (e.g., EF_VALUE for country-based formulas)
-            if (isCountryBasedFormula(formula.getCode()) && !variables.containsKey("EF_VALUE")) {
-                BigDecimal efValue = resolveCountryBasedEF(country, reportYear);
-                if (efValue == null) {
-                    log.debug("Formula {} skipped: country-based EF_VALUE could not be resolved (country={}, year={})",
-                            formula.getCode(), country, reportYear);
+            for (int entryIdx = 0; entryIdx < entryCount; entryIdx++) {
+                if (!shouldRunForEntry(formula.getCode(), allAnswers, passCode, entryIdx)) {
+                    log.debug("Formula {} entry {} skipped by per-entry conditional check", formula.getCode(), entryIdx);
                     continue;
                 }
-                variables.put("EF_VALUE", efValue);
-            }
 
-            BigDecimal result = ExpressionEvaluator.evaluate(formula.getExpression(), variables);
-            if (result == null) {
-                log.debug("Formula {} expression evaluation returned null: expr={} vars={}", formula.getCode(), formula.getExpression(), variables);
-                continue;
-            }
+                Map<String, BigDecimal> variables = new LinkedHashMap<>();
+                boolean allResolved = true;
 
-            CalculationResultItem item = buildItem(formula, passCode, null, variables, result);
-            items.add(item);
+                for (CalculationFormulaInput input : inputs) {
+                    BigDecimal value = resolveStandardVariable(
+                            input, formula, calculation, allAnswers, passCode, entryIdx, reportYear, country);
+                    if (value == null) {
+                        log.debug("Formula {} variable {} could not be resolved (passCode={}, entryIdx={}, questionId={})",
+                                formula.getCode(), input.getVariableName(), passCode, entryIdx,
+                                input.getQuestion() != null ? input.getQuestion().getId() : "null");
+                        allResolved = false;
+                        break;
+                    }
+                    variables.put(input.getVariableName(), value);
+                }
+
+                if (!allResolved || variables.isEmpty()) {
+                    log.debug("Formula {} skipped: allResolved={} variables={}", formula.getCode(), allResolved, variables.keySet());
+                    continue;
+                }
+
+                if (isCountryBasedFormula(formula.getCode()) && !variables.containsKey("EF_VALUE")) {
+                    BigDecimal efValue = resolveCountryBasedEF(country, reportYear);
+                    if (efValue == null) {
+                        log.debug("Formula {} skipped: country-based EF_VALUE could not be resolved (country={}, year={})",
+                                formula.getCode(), country, reportYear);
+                        continue;
+                    }
+                    variables.put("EF_VALUE", efValue);
+                }
+
+                BigDecimal result = ExpressionEvaluator.evaluate(formula.getExpression(), variables);
+                if (result == null) {
+                    log.debug("Formula {} expression evaluation returned null: expr={} vars={}", formula.getCode(), formula.getExpression(), variables);
+                    continue;
+                }
+
+                CalculationResultItem item = buildItem(formula, passCode, entryCount > 1 ? entryIdx : null, variables, result);
+                items.add(item);
+            }
         }
 
         return items;
@@ -247,22 +272,26 @@ public class CalculationResultService extends AbstractLoggingService {
             Calculation calculation,
             List<CalculationAnswer> allAnswers,
             String passCode,
+            int entryIdx,
             int reportYear,
             String country) {
 
         String varName = input.getVariableName();
         Long questionId = input.getQuestion().getId();
+        String questionStepCode = input.getQuestion().getStepCode();
+        String formulaStepCode = formula.getStepCode();
+        boolean useEntryIndex = formulaStepCode != null && formulaStepCode.equals(questionStepCode);
 
         // -- Anode effect frequency lookups --
         if ("ALU_PFC_ANODE_EFFECT_FREQUENCY".equals(formula.getCode())
                 && ("SEF_CF4".equals(varName) || "FC2F6".equals(varName))) {
-            return resolveAnodeEffectFrequency(varName, questionId, calculation.getId(), allAnswers, passCode);
+            return resolveAnodeEffectFrequency(varName, questionId, calculation.getId(), allAnswers, passCode, useEntryIndex ? entryIdx : 0);
         }
 
         // -- Anode effect overvoltage lookups --
         if ("ALU_PFC_ANODE_EFFECT_OVERVOLTAGE".equals(formula.getCode())
                 && ("SEF_CF4".equals(varName) || "FC2F6".equals(varName))) {
-            return resolveAnodeEffectOvervoltage(varName, questionId, calculation.getId(), allAnswers, passCode);
+            return resolveAnodeEffectOvervoltage(varName, questionId, calculation.getId(), allAnswers, passCode, useEntryIndex ? entryIdx : 0);
         }
 
         // -- Country-based EF (handled at processStandardFormula level after inputs loop) --
@@ -270,10 +299,17 @@ public class CalculationResultService extends AbstractLoggingService {
             return resolveCountryBasedEF(country, reportYear);
         }
 
-        // -- Default: read answer value as BigDecimal --
-        CalculationAnswer answer = findAnswer(allAnswers, calculation.getId(), questionId, passCode);
+        // -- Default: entry-indexed for questions on the formula's step,
+        //    last-answer for questions on other steps --
+        CalculationAnswer answer;
+        if (useEntryIndex) {
+            answer = findAnswerByIndex(allAnswers, questionId, passCode, entryIdx);
+        } else {
+            answer = findAnswer(allAnswers, calculation.getId(), questionId, passCode);
+        }
         if (answer == null) {
-            log.debug("No answer found for questionId={} passCode={} (formula={} var={})", questionId, passCode, formula.getCode(), varName);
+            log.debug("No answer found for questionId={} passCode={} entryIdx={} (formula={} var={})",
+                    questionId, passCode, entryIdx, formula.getCode(), varName);
             return null;
         }
         return parseAnswerValue(answer);
@@ -285,48 +321,89 @@ public class CalculationResultService extends AbstractLoggingService {
     }
 
     /**
-     * For formulas that come in conditional pairs (e.g. with-carbon vs default),
-     * check whether the user's selection actually matches this formula variant.
-     * Returns true if the formula is NOT conditional, or if the selection matches.
+     * Global gate: returns true if this formula should be considered at all.
+     * For multi-visit formulas (flue gas, anodes, Söderberg), uses ANY-match
+     * so the formula is not globally skipped when at least one visit qualifies.
+     * Fine-grained per-entry filtering happens in {@link #shouldRunForEntry}.
      */
     private boolean shouldRunConditionalFormula(String formulaCode, List<CalculationAnswer> allAnswers) {
         switch (formulaCode) {
-            // Flue gas: SODA_ASH vs LIMESTONE vs NOTHING
+            // Flue gas: allow if ANY visit selected the matching type
             case "ALU_FLUE_GAS_SODA_ASH":
-                return "SODA_ASH".equals(getAnswerOptionCode(allAnswers, "ALU_FLUE_GAS_TREATMENT"));
+                return hasAnyAnswerWithCode(allAnswers, "ALU_FLUE_GAS_TREATMENT", "SODA_ASH");
             case "ALU_FLUE_GAS_LIMESTONE":
-                return "LIMESTONE".equals(getAnswerOptionCode(allAnswers, "ALU_FLUE_GAS_TREATMENT"));
+                return hasAnyAnswerWithCode(allAnswers, "ALU_FLUE_GAS_TREATMENT", "LIMESTONE");
 
-            // Pre-baked anodes: with carbon % (YES) vs default (NO)
+            // Pre-baked anodes: allow if ANY visit matches
             case "ALU_ANODE_PREBAKED_WITH_CARBON":
-                return "YES".equals(getAnswerOptionCode(allAnswers, "ALU_HAS_CARBON_PERCENT"));
+                return hasAnyAnswerWithCode(allAnswers, "ALU_HAS_CARBON_PERCENT", "YES");
             case "ALU_ANODE_PREBAKED_DEFAULT":
-                return "NO".equals(getAnswerOptionCode(allAnswers, "ALU_HAS_CARBON_PERCENT"));
+                return hasAnyAnswerWithCode(allAnswers, "ALU_HAS_CARBON_PERCENT", "NO");
 
-            // Söderberg anodes: with carbon % (YES) vs default (NO)
+            // Söderberg anodes: allow if ANY visit matches
             case "ALU_ANODE_SODERBERG_WITH_CARBON":
-                return "YES".equals(getAnswerOptionCode(allAnswers, "ALU_SODERBERG_HAS_CARBON_PERCENT"));
+                return hasAnyAnswerWithCode(allAnswers, "ALU_SODERBERG_HAS_CARBON_PERCENT", "YES");
             case "ALU_ANODE_SODERBERG_DEFAULT":
-                return "NO".equals(getAnswerOptionCode(allAnswers, "ALU_SODERBERG_HAS_CARBON_PERCENT"));
+                return hasAnyAnswerWithCode(allAnswers, "ALU_SODERBERG_HAS_CARBON_PERCENT", "NO");
 
-            // Secondary aluminium embedded: with value (YES) vs default (NO)
+            // Secondary aluminium embedded: single-visit step, first-answer check is fine
             case "ALU_SECONDARY_EMBEDDED_WITH_VALUE":
                 return "YES".equals(getAnswerOptionCode(allAnswers, "ALU_SECONDARY_EMBEDDED_EMISSIONS"));
             case "ALU_SECONDARY_EMBEDDED_DEFAULT":
                 return "NO".equals(getAnswerOptionCode(allAnswers, "ALU_SECONDARY_EMBEDDED_EMISSIONS"));
 
-            // External suppliers embedded: with value (YES) vs default (NO)
+            // External suppliers embedded: single-visit step
             case "ALU_EXTERNAL_EMBEDDED_WITH_VALUE":
-                return "YES".equals(getAnswerOptionCode(allAnswers, "ALU_EXTERNAL_EMBEDDED_DATA"));
+                return "YES".equals(getAnswerOptionCode(allAnswers, "ALU_EXTERNAL_EMBEDDED_DATA"))
+                    || "YES".equals(getAnswerOptionCode(allAnswers, "ALU_OWN_EMBEDDED_EMISSIONS"));
             case "ALU_EXTERNAL_EMBEDDED_DEFAULT":
                 return "NO".equals(getAnswerOptionCode(allAnswers, "ALU_EXTERNAL_EMBEDDED_DATA"));
 
             default:
-                return true; // not a conditional formula — always run
+                return true;
         }
     }
 
-    /** Look up the option code selected by the user for a given question code. */
+    /**
+     * Per-entry gate for multi-visit conditional formulas.
+     * Checks the entry-specific answer (e.g., was THIS visit's flue gas type SODA_ASH?).
+     */
+    private boolean shouldRunForEntry(String formulaCode, List<CalculationAnswer> allAnswers,
+            String passCode, int entryIdx) {
+        switch (formulaCode) {
+            case "ALU_FLUE_GAS_SODA_ASH":
+                return checkEntryOptionCode(allAnswers, "ALU_FLUE_GAS_TREATMENT", passCode, entryIdx, "SODA_ASH");
+            case "ALU_FLUE_GAS_LIMESTONE":
+                return checkEntryOptionCode(allAnswers, "ALU_FLUE_GAS_TREATMENT", passCode, entryIdx, "LIMESTONE");
+            case "ALU_ANODE_PREBAKED_WITH_CARBON":
+                return checkEntryOptionCode(allAnswers, "ALU_HAS_CARBON_PERCENT", passCode, entryIdx, "YES");
+            case "ALU_ANODE_PREBAKED_DEFAULT":
+                return checkEntryOptionCode(allAnswers, "ALU_HAS_CARBON_PERCENT", passCode, entryIdx, "NO");
+            case "ALU_ANODE_SODERBERG_WITH_CARBON":
+                return checkEntryOptionCode(allAnswers, "ALU_SODERBERG_HAS_CARBON_PERCENT", passCode, entryIdx, "YES");
+            case "ALU_ANODE_SODERBERG_DEFAULT":
+                return checkEntryOptionCode(allAnswers, "ALU_SODERBERG_HAS_CARBON_PERCENT", passCode, entryIdx, "NO");
+            default:
+                return true;
+        }
+    }
+
+    private boolean checkEntryOptionCode(List<CalculationAnswer> allAnswers, String questionCode,
+            String passCode, int entryIdx, String expectedCode) {
+        List<CalculationAnswer> matches = allAnswers.stream()
+                .filter(a -> a.getQuestion() != null && questionCode.equals(a.getQuestion().getCode()))
+                .filter(a -> passCode == null ? a.getPassCode() == null : passCode.equals(a.getPassCode()))
+                .collect(Collectors.toList());
+        if (matches.isEmpty() || entryIdx >= matches.size()) return false;
+        return expectedCode.equals(matches.get(entryIdx).getValueText());
+    }
+
+    private boolean hasAnyAnswerWithCode(List<CalculationAnswer> allAnswers, String questionCode, String expectedCode) {
+        return allAnswers.stream()
+                .filter(a -> a.getQuestion() != null && questionCode.equals(a.getQuestion().getCode()))
+                .anyMatch(a -> expectedCode.equals(a.getValueText()));
+    }
+
     private String getAnswerOptionCode(List<CalculationAnswer> allAnswers, String questionCode) {
         return allAnswers.stream()
                 .filter(a -> a.getQuestion() != null && questionCode.equals(a.getQuestion().getCode()))
@@ -409,50 +486,57 @@ public class CalculationResultService extends AbstractLoggingService {
         List<CalculationResultItem> items = new ArrayList<>();
 
         for (String passCode : passCodes) {
-            CalculationAnswer qtyAnswer = findAnswer(allAnswers, calculation.getId(), qtyInput.getQuestion().getId(), passCode);
-            CalculationAnswer fuelTypeAnswer = findAnswer(allAnswers, calculation.getId(), efInput.getQuestion().getId(), passCode);
+            List<CalculationAnswer> qtyAnswers = findAllAnswers(allAnswers, qtyInput.getQuestion().getId(), passCode);
+            List<CalculationAnswer> fuelTypeAnswers = findAllAnswers(allAnswers, efInput.getQuestion().getId(), passCode);
+            int entryCount = Math.max(qtyAnswers.size(), 1);
 
-            if (qtyAnswer == null || fuelTypeAnswer == null) continue;
+            for (int i = 0; i < entryCount; i++) {
+                CalculationAnswer qtyAnswer = i < qtyAnswers.size() ? qtyAnswers.get(i) : null;
+                CalculationAnswer fuelTypeAnswer = i < fuelTypeAnswers.size() ? fuelTypeAnswers.get(i)
+                        : (!fuelTypeAnswers.isEmpty() ? fuelTypeAnswers.get(fuelTypeAnswers.size() - 1) : null);
 
-            BigDecimal qty = parseAnswerValue(qtyAnswer);
-            if (qty == null) continue;
+                if (qtyAnswer == null || fuelTypeAnswer == null) continue;
 
-            String optionCode = fuelTypeAnswer.getValueText();
-            if (optionCode == null) continue;
+                BigDecimal qty = parseAnswerValue(qtyAnswer);
+                if (qty == null) continue;
 
-            if ("RENEWABLES".equals(optionCode)) {
-                Map<String, BigDecimal> variables = Map.of("QTY", qty, "EF_VALUE", BigDecimal.ZERO);
-                CalculationResultItem item = buildItem(formula, passCode, null, variables, BigDecimal.ZERO);
+                String optionCode = fuelTypeAnswer.getValueText();
+                if (optionCode == null) continue;
+
+                if ("RENEWABLES".equals(optionCode)) {
+                    Map<String, BigDecimal> variables = Map.of("QTY", qty, "EF_VALUE", BigDecimal.ZERO);
+                    CalculationResultItem item = buildItem(formula, passCode, entryCount > 1 ? i : null, variables, BigDecimal.ZERO);
+                    items.add(item);
+                    continue;
+                }
+
+                String efName = FUEL_OPTION_TO_EF_NAME.get(optionCode);
+                if (efName == null) {
+                    log.warn("Unknown fuel option code '{}' for own-plant formula", optionCode);
+                    continue;
+                }
+
+                Optional<EmissionFactor> efOpt = emissionFactorRepository.findByFuelNameAndYear(efName, reportYear);
+                if (efOpt.isEmpty()) {
+                    log.warn("No emission factor found for fuel='{}' year={}", efName, reportYear);
+                    continue;
+                }
+
+                BigDecimal efValue = efOpt.get().getEmissionFactorValue() != null
+                        ? efOpt.get().getEmissionFactorValue().getValue()
+                        : null;
+                if (efValue == null) continue;
+
+                Map<String, BigDecimal> variables = new LinkedHashMap<>();
+                variables.put("QTY", qty);
+                variables.put("EF_VALUE", efValue);
+
+                BigDecimal result = ExpressionEvaluator.evaluate(formula.getExpression(), variables);
+                if (result == null) continue;
+
+                CalculationResultItem item = buildItem(formula, passCode, entryCount > 1 ? i : null, variables, result);
                 items.add(item);
-                continue;
             }
-
-            String efName = FUEL_OPTION_TO_EF_NAME.get(optionCode);
-            if (efName == null) {
-                log.warn("Unknown fuel option code '{}' for own-plant formula", optionCode);
-                continue;
-            }
-
-            Optional<EmissionFactor> efOpt = emissionFactorRepository.findByFuelNameAndYear(efName, reportYear);
-            if (efOpt.isEmpty()) {
-                log.warn("No emission factor found for fuel='{}' year={}", efName, reportYear);
-                continue;
-            }
-
-            BigDecimal efValue = efOpt.get().getEmissionFactorValue() != null
-                    ? efOpt.get().getEmissionFactorValue().getValue()
-                    : null;
-            if (efValue == null) continue;
-
-            Map<String, BigDecimal> variables = new LinkedHashMap<>();
-            variables.put("QTY", qty);
-            variables.put("EF_VALUE", efValue);
-
-            BigDecimal result = ExpressionEvaluator.evaluate(formula.getExpression(), variables);
-            if (result == null) continue;
-
-            CalculationResultItem item = buildItem(formula, passCode, null, variables, result);
-            items.add(item);
         }
 
         return items;
@@ -512,11 +596,11 @@ public class CalculationResultService extends AbstractLoggingService {
     // ---------------------------------------------------------------
     private BigDecimal resolveAnodeEffectFrequency(
             String varName, Long questionId, Long calculationId,
-            List<CalculationAnswer> allAnswers, String passCode) {
+            List<CalculationAnswer> allAnswers, String passCode, int entryIdx) {
 
-        CalculationAnswer techAnswer = findAnswer(allAnswers, calculationId, questionId, passCode);
+        CalculationAnswer techAnswer = findAnswerByIndex(allAnswers, questionId, passCode, entryIdx);
         if (techAnswer == null) {
-            log.debug("Anode effect frequency: no answer for questionId={} passCode={}", questionId, passCode);
+            log.debug("Anode effect frequency: no answer for questionId={} passCode={} entryIdx={}", questionId, passCode, entryIdx);
             return null;
         }
 
@@ -539,9 +623,9 @@ public class CalculationResultService extends AbstractLoggingService {
 
     private BigDecimal resolveAnodeEffectOvervoltage(
             String varName, Long questionId, Long calculationId,
-            List<CalculationAnswer> allAnswers, String passCode) {
+            List<CalculationAnswer> allAnswers, String passCode, int entryIdx) {
 
-        CalculationAnswer techAnswer = findAnswer(allAnswers, calculationId, questionId, passCode);
+        CalculationAnswer techAnswer = findAnswerByIndex(allAnswers, questionId, passCode, entryIdx);
         if (techAnswer == null) return null;
 
         String techCode = techAnswer.getValueText();
@@ -608,6 +692,50 @@ public class CalculationResultService extends AbstractLoggingService {
         return codes;
     }
 
+    /**
+     * Returns ALL answers for a question with the given passCode, ordered by id (chronological).
+     */
+    private List<CalculationAnswer> findAllAnswers(
+            List<CalculationAnswer> allAnswers, Long questionId, String passCode) {
+        return allAnswers.stream()
+                .filter(a -> a.getQuestion().getId().equals(questionId))
+                .filter(a -> passCode == null ? a.getPassCode() == null : passCode.equals(a.getPassCode()))
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Returns the entry at {@code index} for the given question + passCode.
+     * Returns null if index is out of range (entry doesn't exist for this question).
+     */
+    private CalculationAnswer findAnswerByIndex(
+            List<CalculationAnswer> allAnswers, Long questionId, String passCode, int index) {
+        List<CalculationAnswer> matches = findAllAnswers(allAnswers, questionId, passCode);
+        if (index >= 0 && index < matches.size()) return matches.get(index);
+        return null;
+    }
+
+    /**
+     * Determines how many times the formula's step was visited by counting
+     * answers for input questions that live on the formula's step.
+     */
+    private int determineEntryCount(CalculationFormula formula, List<CalculationFormulaInput> inputs,
+            List<CalculationAnswer> allAnswers, String passCode) {
+        String stepCode = formula.getStepCode();
+        int maxCount = 1;
+        for (CalculationFormulaInput input : inputs) {
+            if (input.getQuestion() != null && stepCode != null
+                    && stepCode.equals(input.getQuestion().getStepCode())) {
+                int count = findAllAnswers(allAnswers, input.getQuestion().getId(), passCode).size();
+                maxCount = Math.max(maxCount, count);
+            }
+        }
+        return maxCount;
+    }
+
+    /**
+     * Legacy single-answer lookup. Used for questions on steps OTHER than the formula's
+     * step (where only one answer is expected).
+     */
     private CalculationAnswer findAnswer(
             List<CalculationAnswer> allAnswers, Long calculationId, Long questionId, String passCode) {
 
