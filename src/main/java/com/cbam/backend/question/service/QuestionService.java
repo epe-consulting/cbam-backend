@@ -17,6 +17,10 @@ import com.cbam.backend.question.repository.QuestionWithOptionRow;
 import com.cbam.backend.question.repository.StepRouteRuleRepository;
 import web.dto.request.QuestionWithOptionsDto;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -90,12 +94,17 @@ public class QuestionService extends AbstractLoggingService {
     }
 
     @Transactional(readOnly = true)
-    public List<Question> getAll() {
+    public Page<Question> getAll(Pageable pageable) {
         logStart("QuestionService#getAll");
-        List<Question> list = questionRepository.findAllByOrderByStepCodeAscSortOrderAsc();
-        log.debug("Fetched questions: count={}", list.size());
+        Pageable effectivePageable = pageable;
+        if (pageable.getSort().isUnsorted()) {
+            Sort sort = Sort.by(Sort.Order.asc("stepCode"), Sort.Order.asc("sortOrder"));
+            effectivePageable = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), sort);
+        }
+        Page<Question> page = questionRepository.findAllByOrderByStepCodeAscSortOrderAsc(effectivePageable);
+        log.debug("Fetched questions: count={}", page.getNumberOfElements());
         logEnd("QuestionService#getAll");
-        return list;
+        return page;
     }
 
     @Transactional(readOnly = true)

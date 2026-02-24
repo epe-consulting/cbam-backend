@@ -6,6 +6,9 @@ import com.cbam.backend.users.persistence.entity.User;
 import com.cbam.backend.users.service.UserService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -45,17 +48,22 @@ public class UserController {
 
     @GetMapping
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<Map<String, Object>> getAllUsers() {
+    public ResponseEntity<Map<String, Object>> getAllUsers(
+            @PageableDefault(size = 50) Pageable pageable
+    ) {
         Map<String, Object> response = new HashMap<>();
 
         try {
-            var users = userService.getAllUsers();
+            Page<User> users = userService.getAllUsers(pageable);
 
             response.put("success", true);
-            response.put("count", users.size());
+            response.put("count", users.getNumberOfElements());
+            response.put("total", users.getTotalElements());
+            response.put("page", users.getNumber());
+            response.put("size", users.getSize());
             response.put(
                     "users",
-                    users.stream().map(this::toUserMap).toList()
+                    users.getContent().stream().map(this::toUserMap).toList()
             );
 
             return ResponseEntity.ok(response);
@@ -182,4 +190,3 @@ public class UserController {
         return ResponseEntity.ok(response);
     }
 }
-

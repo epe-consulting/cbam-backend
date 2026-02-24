@@ -1,6 +1,8 @@
 package com.cbam.backend.question.repository;
 
 import com.cbam.backend.question.persistence.entity.Question;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -21,6 +23,8 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
 
     @Query("SELECT q FROM Question q ORDER BY q.stepCode ASC, q.sortOrder ASC")
     List<Question> findAllByOrderByStepCodeAscSortOrderAsc();
+
+    Page<Question> findAllByOrderByStepCodeAscSortOrderAsc(Pageable pageable);
 
     @Query(value = """
         SELECT

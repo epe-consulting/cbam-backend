@@ -1,6 +1,8 @@
 package com.cbam.backend.emissions.repository;
 
 import com.cbam.backend.emissions.persistence.entity.EmissionFactorType;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
@@ -17,4 +19,6 @@ public interface EmissionFactorTypeRepository extends JpaRepository<EmissionFact
     boolean existsByEmissionFactorType(String emissionFactorType);
 
     List<EmissionFactorType> findByCreatedByUserIsNullOrCreatedByUser_IdOrderById(Long userId);
+
+    Page<EmissionFactorType> findByCreatedByUserIsNullOrCreatedByUser_IdOrderById(Long userId, Pageable pageable);
 }

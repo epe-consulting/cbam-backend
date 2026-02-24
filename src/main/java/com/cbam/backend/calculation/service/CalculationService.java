@@ -9,6 +9,8 @@ import com.cbam.backend.users.persistence.entity.User;
 import com.cbam.backend.users.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -60,12 +62,12 @@ public class CalculationService extends AbstractLoggingService {
     }
 
     @Transactional(readOnly = true)
-    public List<Calculation> getAll() {
+    public Page<Calculation> getAll(Pageable pageable) {
         logStart("CalculationService#getAll");
-        List<Calculation> list = calculationRepository.findAll();
-        log.debug("Fetched calculations: count={}", list.size());
+        Page<Calculation> page = calculationRepository.findAll(pageable);
+        log.debug("Fetched calculations: count={}", page.getNumberOfElements());
         logEnd("CalculationService#getAll");
-        return list;
+        return page;
     }
 
     @Transactional(readOnly = true)

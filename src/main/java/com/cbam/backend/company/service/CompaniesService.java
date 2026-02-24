@@ -6,6 +6,8 @@ import com.cbam.backend.common.service.AbstractLoggingService;
 import com.cbam.backend.company.persistence.entity.Companies;
 import com.cbam.backend.company.repository.CompaniesRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -43,8 +45,8 @@ public class CompaniesService extends AbstractLoggingService {
     }
 
     @Transactional(readOnly = true)
-    public List<Companies> getAllCompanies() {
-        return companiesRepository.findAll();
+    public Page<Companies> getAllCompanies(Pageable pageable) {
+        return companiesRepository.findAll(pageable);
     }
 
     @Transactional(readOnly = true)

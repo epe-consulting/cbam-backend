@@ -46,6 +46,16 @@ public interface CalculationAnswerRepository extends JpaRepository<CalculationAn
             @Param("calculationId") Long calculationId,
             @Param("questionId") Long questionId);
 
+    @Query("""
+            SELECT c FROM CalculationAnswer c
+            JOIN FETCH c.question q
+            LEFT JOIN FETCH c.selectedOption so
+            LEFT JOIN FETCH c.emissionFactor ef
+            WHERE c.calculation.id = :calculationId
+            ORDER BY c.id ASC
+            """)
+    List<CalculationAnswer> findDetailsByCalculationId(@Param("calculationId") Long calculationId);
+
     @Query("SELECT DISTINCT c.passCode FROM CalculationAnswer c WHERE c.calculation.id = :calculationId AND c.passCode IS NOT NULL")
     List<String> findDistinctPassCodesByCalculationId(@Param("calculationId") Long calculationId);
 }

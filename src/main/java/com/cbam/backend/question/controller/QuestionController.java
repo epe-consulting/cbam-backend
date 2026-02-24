@@ -6,6 +6,9 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -47,14 +50,19 @@ public class QuestionController {
 
     @GetMapping("/all")
     @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
-    public ResponseEntity<Map<String, Object>> getAll() {
+    public ResponseEntity<Map<String, Object>> getAll(
+            @PageableDefault(size = 50) Pageable pageable
+    ) {
         try {
-            List<Question> list = questionService.getAll();
+            Page<Question> list = questionService.getAll(pageable);
 
             Map<String, Object> response = new HashMap<>();
             response.put("success", true);
-            response.put("count", list.size());
-            response.put("questions", list);
+            response.put("count", list.getNumberOfElements());
+            response.put("questions", list.getContent());
+            response.put("total", list.getTotalElements());
+            response.put("page", list.getNumber());
+            response.put("size", list.getSize());
 
             return ResponseEntity.ok(response);
         } catch (RuntimeException e) {

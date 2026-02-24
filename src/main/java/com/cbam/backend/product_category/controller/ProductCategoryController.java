@@ -5,6 +5,9 @@ import com.cbam.backend.product_category.service.ProductCategoryService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -45,14 +48,19 @@ public class ProductCategoryController {
 
     @GetMapping("/all")
     @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
-    public ResponseEntity<Map<String, Object>> getAllOrdered() {
+    public ResponseEntity<Map<String, Object>> getAllOrdered(
+            @PageableDefault(size = 50) Pageable pageable
+    ) {
         try {
-            List<ProductCategory> categories = productCategoryService.getAllOrdered();
+            Page<ProductCategory> categories = productCategoryService.getAllOrdered(pageable);
 
             Map<String, Object> response = new HashMap<>();
             response.put("success", true);
-            response.put("count", categories.size());
-            response.put("productCategories", categories);
+            response.put("count", categories.getNumberOfElements());
+            response.put("productCategories", categories.getContent());
+            response.put("total", categories.getTotalElements());
+            response.put("page", categories.getNumber());
+            response.put("size", categories.getSize());
 
             return ResponseEntity.ok(response);
         } catch (RuntimeException e) {

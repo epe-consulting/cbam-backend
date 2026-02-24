@@ -8,6 +8,8 @@ import web.dto.request.CreateAdminUserRequest;
 import com.cbam.backend.admin.persistence.entity.Admin;
 import com.cbam.backend.admin.repository.AdminRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -54,8 +56,8 @@ public class AdminService extends AbstractLoggingService {
     }
 
     @Transactional(readOnly = true)
-    public List<Admin> getAllAdmins() {
-        return adminRepository.findAll();
+    public Page<Admin> getAllAdmins(Pageable pageable) {
+        return adminRepository.findAll(pageable);
     }
 
     @Transactional(readOnly = true)
@@ -76,4 +78,3 @@ public class AdminService extends AbstractLoggingService {
                 .orElseThrow(() -> new NotFoundException("Admin not found: " + email));
     }
 }
-

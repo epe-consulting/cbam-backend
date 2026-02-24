@@ -4,6 +4,9 @@ import com.cbam.backend.emissions.persistence.entity.Nominator;
 import com.cbam.backend.emissions.service.NominatorService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
@@ -84,14 +87,19 @@ public class NominatorController {
 
     @GetMapping("/all")
     @PreAuthorize("hasAnyRole('ADMIN', 'USER')")
-    public ResponseEntity<Map<String, Object>> getAll() {
+    public ResponseEntity<Map<String, Object>> getAll(
+            @PageableDefault(size = 50) Pageable pageable
+    ) {
         try {
-            List<Nominator> nominators = nominatorService.getAll(getCurrentUsername(), isAdmin());
+            Page<Nominator> nominators = nominatorService.getAll(getCurrentUsername(), isAdmin(), pageable);
 
             Map<String, Object> response = new HashMap<>();
             response.put("success", true);
-            response.put("nominators", nominators);
-            response.put("count", nominators.size());
+            response.put("nominators", nominators.getContent());
+            response.put("count", nominators.getNumberOfElements());
+            response.put("total", nominators.getTotalElements());
+            response.put("page", nominators.getNumber());
+            response.put("size", nominators.getSize());
 
             return ResponseEntity.ok(response);
         } catch (Exception e) {
