@@ -16,6 +16,7 @@ import com.cbam.backend.emissions.repository.NominatorRepository;
 import com.cbam.backend.users.persistence.entity.User;
 import com.cbam.backend.users.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -185,26 +186,31 @@ public class EmissionFactorService extends AbstractLoggingService {
     // --- Lookup for fuel-step dropdowns (distinct values from emission_factors, e.g. Defra data) ---
 
     @Transactional(readOnly = true)
+    @Cacheable(cacheNames = "lookupSectors")
     public List<String> getLookupSectors() {
         return emissionFactorRepository.findDistinctSectors();
     }
 
     @Transactional(readOnly = true)
+    @Cacheable(cacheNames = "lookupSubsectors", key = "T(String).valueOf(#sector)")
     public List<String> getLookupSubsectors(String sector) {
         return emissionFactorRepository.findDistinctSubsectorsBySector(sector);
     }
 
     @Transactional(readOnly = true)
+    @Cacheable(cacheNames = "lookupSubsubsectors", key = "T(String).valueOf(#sector) + '|' + T(String).valueOf(#subsector)")
     public List<String> getLookupSubsubsectors(String sector, String subsector) {
         return emissionFactorRepository.findDistinctSubsubsectorsBySectorAndSubsector(sector, subsector);
     }
 
     @Transactional(readOnly = true)
+    @Cacheable(cacheNames = "lookupEmissionFactorNames", key = "T(String).valueOf(#sector) + '|' + T(String).valueOf(#subsector) + '|' + T(String).valueOf(#subsubsector)")
     public List<String> getLookupEmissionFactorNames(String sector, String subsector, String subsubsector) {
         return emissionFactorRepository.findDistinctEmissionFactorNamesBySectorAndSubsectorAndSubsubsector(sector, subsector, subsubsector);
     }
 
     @Transactional(readOnly = true)
+    @Cacheable(cacheNames = "lookupDenominators", key = "T(String).valueOf(#sector) + '|' + T(String).valueOf(#subsector) + '|' + T(String).valueOf(#subsubsector) + '|' + T(String).valueOf(#emissionFactorName)")
     public List<String> getLookupDenominators(String sector, String subsector, String subsubsector, String emissionFactorName) {
         return emissionFactorRepository.findDistinctDenominatorsBySectorAndSubsectorAndSubsubsectorAndEmissionFactorName(
                 sector, subsector, subsubsector, emissionFactorName);

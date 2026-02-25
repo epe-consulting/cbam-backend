@@ -17,6 +17,7 @@ import com.cbam.backend.question.repository.QuestionWithOptionRow;
 import com.cbam.backend.question.repository.StepRouteRuleRepository;
 import web.dto.request.QuestionWithOptionsDto;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -139,6 +140,7 @@ public class QuestionService extends AbstractLoggingService {
     }
 
     @Transactional(readOnly = true)
+    @Cacheable(cacheNames = "questionsByStep", key = "#stepCode == null ? 'null' : #stepCode.trim().toUpperCase()")
     public List<Question> getByStepCode(String stepCode) {
         logStart("QuestionService#getByStepCode");
 
