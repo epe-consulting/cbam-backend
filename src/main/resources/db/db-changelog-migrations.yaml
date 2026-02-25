@@ -365,6 +365,26 @@ databaseChangeLog:
             stripComments: false
 
   - changeSet:
+      id: pre-023-add-performance-indexes
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/pre/023-add-performance-indexes.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: pre-024-add-calculation-current-step-index
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/pre/024-add-calculation-current-step-index.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
       id: post-015-seed-emissions-input-formula
       author: cbam
       changes:

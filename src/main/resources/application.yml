@@ -20,6 +20,11 @@ spring:
     hibernate:
       ddl-auto: validate
 
+app:
+  cache:
+    ttl-seconds: 300
+    max-size: 1000
+
 # Slack Incoming Webhook URL for demo request notifications. Set via SLACK_DEMO_WEBHOOK_URL (e.g. GitHub Secrets).
 slack:
   demo-webhook-url: ${SLACK_DEMO_WEBHOOK_URL:}

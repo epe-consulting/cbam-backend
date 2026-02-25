@@ -4,6 +4,9 @@ import com.cbam.backend.emissions.persistence.entity.EmissionFactorValue;
 import com.cbam.backend.emissions.service.EmissionFactorValueService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
@@ -81,14 +84,19 @@ public class EmissionFactorValueController {
 
     @GetMapping("/all")
     @PreAuthorize("hasAnyRole('ADMIN', 'USER')")
-    public ResponseEntity<Map<String, Object>> getAll() {
+    public ResponseEntity<Map<String, Object>> getAll(
+            @PageableDefault(size = 50) Pageable pageable
+    ) {
         try {
-            List<EmissionFactorValue> emissionFactorValues = emissionFactorValueService.getAll(getCurrentUsername(), isAdmin());
+            Page<EmissionFactorValue> emissionFactorValues = emissionFactorValueService.getAll(getCurrentUsername(), isAdmin(), pageable);
 
             Map<String, Object> response = new HashMap<>();
             response.put("success", true);
-            response.put("emissionFactorValues", emissionFactorValues);
-            response.put("count", emissionFactorValues.size());
+            response.put("emissionFactorValues", emissionFactorValues.getContent());
+            response.put("count", emissionFactorValues.getNumberOfElements());
+            response.put("total", emissionFactorValues.getTotalElements());
+            response.put("page", emissionFactorValues.getNumber());
+            response.put("size", emissionFactorValues.getSize());
 
             return ResponseEntity.ok(response);
         } catch (Exception e) {

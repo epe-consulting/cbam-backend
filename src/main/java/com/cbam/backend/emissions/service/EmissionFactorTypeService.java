@@ -8,6 +8,8 @@ import com.cbam.backend.emissions.repository.EmissionFactorTypeRepository;
 import com.cbam.backend.users.persistence.entity.User;
 import com.cbam.backend.users.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -70,13 +72,13 @@ public class EmissionFactorTypeService extends AbstractLoggingService {
     }
 
     @Transactional(readOnly = true)
-    public List<EmissionFactorType> getAll(String currentUsername, boolean isAdmin) {
+    public Page<EmissionFactorType> getAll(String currentUsername, boolean isAdmin, Pageable pageable) {
         if (isAdmin) {
-            return emissionFactorTypeRepository.findAll();
+            return emissionFactorTypeRepository.findAll(pageable);
         }
         User currentUser = userRepository.findByUsername(currentUsername)
                 .orElseThrow(() -> new NotFoundException("Current user not found: " + currentUsername));
-        return emissionFactorTypeRepository.findByCreatedByUserIsNullOrCreatedByUser_IdOrderById(currentUser.getId());
+        return emissionFactorTypeRepository.findByCreatedByUserIsNullOrCreatedByUser_IdOrderById(currentUser.getId(), pageable);
     }
 
     @Transactional(readOnly = true)

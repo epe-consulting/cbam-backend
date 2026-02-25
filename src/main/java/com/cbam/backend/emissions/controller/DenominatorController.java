@@ -4,6 +4,9 @@ import com.cbam.backend.emissions.persistence.entity.Denominator;
 import com.cbam.backend.emissions.service.DenominatorService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
@@ -84,14 +87,19 @@ public class DenominatorController {
 
     @GetMapping("/all")
     @PreAuthorize("hasAnyRole('ADMIN', 'USER')")
-    public ResponseEntity<Map<String, Object>> getAll() {
+    public ResponseEntity<Map<String, Object>> getAll(
+            @PageableDefault(size = 50) Pageable pageable
+    ) {
         try {
-            List<Denominator> denominators = denominatorService.getAll(getCurrentUsername(), isAdmin());
+            Page<Denominator> denominators = denominatorService.getAll(getCurrentUsername(), isAdmin(), pageable);
 
             Map<String, Object> response = new HashMap<>();
             response.put("success", true);
-            response.put("denominators", denominators);
-            response.put("count", denominators.size());
+            response.put("denominators", denominators.getContent());
+            response.put("count", denominators.getNumberOfElements());
+            response.put("total", denominators.getTotalElements());
+            response.put("page", denominators.getNumber());
+            response.put("size", denominators.getSize());
 
             return ResponseEntity.ok(response);
         } catch (Exception e) {

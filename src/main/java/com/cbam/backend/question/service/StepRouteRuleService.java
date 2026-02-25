@@ -5,6 +5,8 @@ import com.cbam.backend.common.service.AbstractLoggingService;
 import com.cbam.backend.question.repository.StepRouteRuleRepository;
 import com.cbam.backend.question.persistence.entity.StepRouteRule;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -100,12 +102,12 @@ public class StepRouteRuleService extends AbstractLoggingService {
     }
 
     @Transactional(readOnly = true)
-    public List<StepRouteRule> getAll() {
+    public Page<StepRouteRule> getAll(Pageable pageable) {
         logStart("StepRouteRuleService#getAll");
-        List<StepRouteRule> list = stepRouteRuleRepository.findAll();
-        log.debug("Fetched step route rules: count={}", list.size());
+        Page<StepRouteRule> page = stepRouteRuleRepository.findAll(pageable);
+        log.debug("Fetched step route rules: count={}", page.getNumberOfElements());
         logEnd("StepRouteRuleService#getAll");
-        return list;
+        return page;
     }
 
     @Transactional

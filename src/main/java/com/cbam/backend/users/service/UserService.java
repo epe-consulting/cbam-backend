@@ -8,6 +8,8 @@ import web.dto.request.CreateUserRequest;
 import com.cbam.backend.users.persistence.entity.User;
 import com.cbam.backend.users.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -59,9 +61,9 @@ public class UserService extends AbstractLoggingService {
         }
     }
 
-    public List<User> getAllUsers() {
+    public Page<User> getAllUsers(Pageable pageable) {
         try {
-            return userRepository.findAll();
+            return userRepository.findAll(pageable);
         } catch (Exception e) {
             log.error("Error getting all users: {}", e.getMessage());
             throw new RuntimeException(e);
@@ -114,4 +116,3 @@ public class UserService extends AbstractLoggingService {
                 .orElseThrow(() -> new NotFoundException("User not found: " + email));
     }
 }
-

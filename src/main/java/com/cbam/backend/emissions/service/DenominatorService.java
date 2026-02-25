@@ -8,6 +8,8 @@ import com.cbam.backend.emissions.repository.DenominatorRepository;
 import com.cbam.backend.users.persistence.entity.User;
 import com.cbam.backend.users.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -71,13 +73,13 @@ public class DenominatorService extends AbstractLoggingService {
     }
 
     @Transactional(readOnly = true)
-    public List<Denominator> getAll(String currentUsername, boolean isAdmin) {
+    public Page<Denominator> getAll(String currentUsername, boolean isAdmin, Pageable pageable) {
         if (isAdmin) {
-            return denominatorRepository.findAll();
+            return denominatorRepository.findAll(pageable);
         }
         User currentUser = userRepository.findByUsername(currentUsername)
                 .orElseThrow(() -> new NotFoundException("Current user not found: " + currentUsername));
-        return denominatorRepository.findByCreatedByUserIsNullOrCreatedByUser_IdOrderById(currentUser.getId());
+        return denominatorRepository.findByCreatedByUserIsNullOrCreatedByUser_IdOrderById(currentUser.getId(), pageable);
     }
 
     @Transactional(readOnly = true)

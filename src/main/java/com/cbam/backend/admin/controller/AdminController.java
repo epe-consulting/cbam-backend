@@ -5,6 +5,9 @@ import com.cbam.backend.admin.persistence.entity.Admin;
 import com.cbam.backend.admin.service.AdminService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -49,14 +52,19 @@ public class AdminController {
 
     @GetMapping("/all")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<Map<String, Object>> getAllAdmins() {
+    public ResponseEntity<Map<String, Object>> getAllAdmins(
+            @PageableDefault(size = 50) Pageable pageable
+    ) {
         try {
-            List<Admin> admins = adminService.getAllAdmins();
+            Page<Admin> admins = adminService.getAllAdmins(pageable);
 
             Map<String, Object> response = new HashMap<>();
             response.put("success", true);
-            response.put("admins", admins);
-            response.put("count", admins.size());
+            response.put("admins", admins.getContent());
+            response.put("count", admins.getNumberOfElements());
+            response.put("total", admins.getTotalElements());
+            response.put("page", admins.getNumber());
+            response.put("size", admins.getSize());
 
             return ResponseEntity.ok(response);
         } catch (Exception e) {
@@ -124,4 +132,3 @@ public class AdminController {
         }
     }
 }
-

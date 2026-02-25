@@ -183,7 +183,7 @@ public class CalculationAnswerService extends AbstractLoggingService {
     public List<Map<String, Object>> getDetailsByCalculationId(Long calculationId) {
         logStart("CalculationAnswerService#getDetailsByCalculationId");
 
-        List<CalculationAnswer> list = calculationAnswerRepository.findByCalculation_IdOrderByIdAsc(calculationId);
+        List<CalculationAnswer> list = calculationAnswerRepository.findDetailsByCalculationId(calculationId);
         List<Map<String, Object>> details = new java.util.ArrayList<>();
 
         for (CalculationAnswer a : list) {

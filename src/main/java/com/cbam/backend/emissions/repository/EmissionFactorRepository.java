@@ -1,6 +1,8 @@
 package com.cbam.backend.emissions.repository;
 
 import com.cbam.backend.emissions.persistence.entity.EmissionFactor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -22,6 +24,9 @@ public interface EmissionFactorRepository extends JpaRepository<EmissionFactor, 
 
     @Query("SELECT e FROM EmissionFactor e WHERE e.createdByUser IS NULL OR e.createdByUser.id = :userId ORDER BY e.id")
     List<EmissionFactor> findByCreatedByUserIsNullOrCreatedByUser_IdOrderById(@Param("userId") Long userId);
+
+    @Query("SELECT e FROM EmissionFactor e WHERE e.createdByUser IS NULL OR e.createdByUser.id = :userId")
+    Page<EmissionFactor> findAllVisibleToUser(@Param("userId") Long userId, Pageable pageable);
 
     List<EmissionFactor> findBySectorAndCreatedByUserIsNullOrCreatedByUser_Id(String sector, Long userId);
 

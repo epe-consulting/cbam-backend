@@ -8,6 +8,9 @@ import web.dto.response.CalculationResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
@@ -49,14 +52,19 @@ public class CalculationController {
 
     @GetMapping("/all")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<Map<String, Object>> getAll() {
+    public ResponseEntity<Map<String, Object>> getAll(
+            @PageableDefault(size = 50) Pageable pageable
+    ) {
         try {
-            List<Calculation> calculations = calculationService.getAll();
+            Page<Calculation> calculations = calculationService.getAll(pageable);
 
             Map<String, Object> response = new HashMap<>();
             response.put("success", true);
-            response.put("count", calculations.size());
-            response.put("calculations", calculations);
+            response.put("count", calculations.getNumberOfElements());
+            response.put("calculations", calculations.getContent());
+            response.put("total", calculations.getTotalElements());
+            response.put("page", calculations.getNumber());
+            response.put("size", calculations.getSize());
 
             return ResponseEntity.ok(response);
         } catch (RuntimeException e) {

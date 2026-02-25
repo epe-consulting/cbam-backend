@@ -6,6 +6,9 @@ import com.cbam.backend.users.persistence.entity.User;
 import com.cbam.backend.users.service.UserService;
 import jakarta.validation.constraints.NotBlank;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
@@ -54,14 +57,19 @@ public class CompaniesController {
 
     @GetMapping("/all")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<Map<String, Object>> getAllCompanies() {
+    public ResponseEntity<Map<String, Object>> getAllCompanies(
+            @PageableDefault(size = 50) Pageable pageable
+    ) {
         try {
-            List<Companies> companies = companiesService.getAllCompanies();
+            Page<Companies> companies = companiesService.getAllCompanies(pageable);
 
             Map<String, Object> response = new HashMap<>();
             response.put("success", true);
-            response.put("companies", companies);
-            response.put("count", companies.size());
+            response.put("companies", companies.getContent());
+            response.put("count", companies.getNumberOfElements());
+            response.put("total", companies.getTotalElements());
+            response.put("page", companies.getNumber());
+            response.put("size", companies.getSize());
 
             return ResponseEntity.ok(response);
         } catch (RuntimeException e) {

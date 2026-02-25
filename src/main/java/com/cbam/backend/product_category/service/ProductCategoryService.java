@@ -6,6 +6,9 @@ import com.cbam.backend.common.service.AbstractLoggingService;
 import com.cbam.backend.product_category.persistence.entity.ProductCategory;
 import com.cbam.backend.product_category.repository.ProductCategoryRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -70,6 +73,16 @@ public class ProductCategoryService extends AbstractLoggingService {
     }
 
     @Transactional(readOnly = true)
+    public Page<ProductCategory> getAllOrdered(Pageable pageable) {
+        logStart("ProductCategoryService#getAllOrdered");
+        Page<ProductCategory> page = productCategoryRepository.findAllByOrderBySortOrderAsc(pageable);
+        log.debug("Fetched product categories: count={}", page.getNumberOfElements());
+        logEnd("ProductCategoryService#getAllOrdered");
+        return page;
+    }
+
+    @Transactional(readOnly = true)
+    @Cacheable(cacheNames = "productCategoriesActive")
     public List<ProductCategory> getActiveOrdered() {
         logStart("ProductCategoryService#getActiveOrdered");
         List<ProductCategory> list = productCategoryRepository.findByIsActiveTrueOrderBySortOrderAsc();
