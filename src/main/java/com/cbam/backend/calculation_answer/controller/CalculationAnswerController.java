@@ -4,6 +4,7 @@ import com.cbam.backend.calculation_answer.persistence.entity.CalculationAnswer;
 import com.cbam.backend.calculation_answer.service.CalculationAnswerService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import web.dto.response.ProductInfoSummaryResponse;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -167,6 +168,27 @@ public class CalculationAnswerController {
             response.put("success", true);
             response.put("count", details.size());
             response.put("answers", details);
+            return ResponseEntity.ok(response);
+        } catch (RuntimeException e) {
+            Map<String, Object> error = new HashMap<>();
+            error.put("success", false);
+            error.put("message", e.getMessage());
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+        }
+    }
+
+    /**
+     * Returns compact PRODUCT_INFO values from calculation_answer:
+     * CBAM_PRODUCT_CATEGORY, CBAM_REPORTING_PERIOD_FROM, CBAM_REPORTING_PERIOD_TO.
+     */
+    @GetMapping("/product-info/by-calculation")
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
+    public ResponseEntity<Map<String, Object>> getProductInfoByCalculationId(@RequestParam @NotNull Long calculationId) {
+        try {
+            ProductInfoSummaryResponse summary = calculationAnswerService.getProductInfoSummaryByCalculationId(calculationId);
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", true);
+            response.put("productInfo", summary);
             return ResponseEntity.ok(response);
         } catch (RuntimeException e) {
             Map<String, Object> error = new HashMap<>();

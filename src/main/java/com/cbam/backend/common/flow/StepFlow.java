@@ -9,7 +9,6 @@ public enum StepFlow {
             "PRODUCT_INFO",
             List.of(
                     "PRODUCT_INFO",
-                    "ALU_PRODUCT_TYPE",
                     "ALU_DATA",
                     "FUEL_INPUT"
             )
@@ -18,7 +17,6 @@ public enum StepFlow {
     PRODUCT_NON_INFO(
             "PRODUCT_NON_INFO",
             List.of(
-                    "ALU_PRODUCT_TYPE",
                     "ALU_DATA",
                     "FUEL_INPUT",
                     "FUEL_INPUT"

@@ -365,6 +365,66 @@ databaseChangeLog:
             stripComments: false
 
   - changeSet:
+      id: pre-023-route-fluegas-and-remaining-fuel-to-sabirna
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/pre/023-route-fluegas-and-remaining-fuel-to-sabirna.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: pre-024-product-info-reporting-period-questions
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/pre/024-product-info-reporting-period-questions.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: pre-025-product-info-category-question
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/pre/025-product-info-category-question.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: pre-026-drop-calculation-product-table
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/pre/026-drop-calculation-product-table.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: pre-027-add-product-details-step
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/pre/027-add-product-details-step.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: pre-028-remove-alu-product-type-routing
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/pre/028-remove-alu-product-type-routing.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
       id: post-015-seed-emissions-input-formula
       author: cbam
       changes:

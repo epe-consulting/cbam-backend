@@ -8,6 +8,7 @@ import com.cbam.backend.emissions.repository.EmissionFactorRepository;
 import com.cbam.backend.question.persistence.entity.QuestionOption;
 import com.cbam.backend.question.repository.QuestionOptionRepository;
 import com.cbam.backend.common.service.AbstractLoggingService;
+import web.dto.response.ProductInfoSummaryResponse;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -241,5 +242,48 @@ public class CalculationAnswerService extends AbstractLoggingService {
 
         logEnd("CalculationAnswerService#getByQuestionId");
         return list;
+    }
+
+    /**
+     * Returns compact PRODUCT_INFO values (category + reporting period) from calculation_answer.
+     * If multiple rows exist per question, latest value wins.
+     */
+    @Transactional(readOnly = true)
+    public ProductInfoSummaryResponse getProductInfoSummaryByCalculationId(Long calculationId) {
+        logStart("CalculationAnswerService#getProductInfoSummaryByCalculationId");
+        List<CalculationAnswer> list = calculationAnswerRepository.findByCalculation_IdOrderByIdAsc(calculationId);
+
+        String productCategory = null;
+        String reportingPeriodFrom = null;
+        String reportingPeriodTo = null;
+
+        for (CalculationAnswer answer : list) {
+            if (answer.getQuestion() == null || answer.getQuestion().getCode() == null) {
+                continue;
+            }
+            String questionCode = answer.getQuestion().getCode();
+            String value = answer.getValueText();
+            switch (questionCode) {
+                case "CBAM_PRODUCT_CATEGORY":
+                    productCategory = value;
+                    break;
+                case "CBAM_REPORTING_PERIOD_FROM":
+                    reportingPeriodFrom = value;
+                    break;
+                case "CBAM_REPORTING_PERIOD_TO":
+                    reportingPeriodTo = value;
+                    break;
+                default:
+                    break;
+            }
+        }
+
+        ProductInfoSummaryResponse summary = new ProductInfoSummaryResponse(
+                productCategory,
+                reportingPeriodFrom,
+                reportingPeriodTo
+        );
+        logEnd("CalculationAnswerService#getProductInfoSummaryByCalculationId");
+        return summary;
     }
 }

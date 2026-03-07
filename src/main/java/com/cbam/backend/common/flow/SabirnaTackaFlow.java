@@ -24,6 +24,26 @@ import java.util.Set;
  */
 public enum SabirnaTackaFlow {
 
+    // ── Products flow: after remaining-fuel step go to additional questions ──
+
+    /**
+     * Products path after remaining fuel entry.
+     *   ALU_DECLARATION_PRODUCT       = ALU_PRODUCTS
+     *   ALU_PRODUCTS_REMAINING_FUEL_ENTRY = * (has answer)
+     *   ALU_SCRAP_TONNES              = ! (additional section not completed yet)
+     * → ALU_UNWROUGHT_ADDITIONAL
+     */
+    ALU_PRODUCTS_AFTER_REMAINING_FUEL(
+            "ALU_PRODUCTS_AFTER_REMAINING_FUEL",
+            "ALU_UNWROUGHT_ADDITIONAL",
+            List.of("ALU_DECLARATION", "ALU_PRODUCTS_REMAINING_FUEL_INPUT", "SABIRNA_TACKA"),
+            Map.of(
+                    "ALU_DECLARATION_PRODUCT", "ALU_PRODUCTS",
+                    "ALU_PRODUCTS_REMAINING_FUEL_ENTRY", "*",
+                    "ALU_SCRAP_TONNES", "!"
+            )
+    ),
+
     // ── Products flow: vlastita proizvodnja → NE → OBA (BOTH) ──────────────
 
     /**
