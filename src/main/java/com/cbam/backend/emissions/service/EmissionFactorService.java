@@ -25,6 +25,7 @@ import java.util.Optional;
 
 @Service
 public class EmissionFactorService extends AbstractLoggingService {
+    private static final String COMBUSTION_EF_TYPE = "Main";
 
     @Autowired
     private EmissionFactorRepository emissionFactorRepository;
@@ -216,8 +217,8 @@ public class EmissionFactorService extends AbstractLoggingService {
     public Optional<Long> findEmissionFactorIdBySelection(String sector, String subsector, String subsubsector,
                                                           String emissionFactorName, String denominator) {
         Optional<EmissionFactor> ef = emissionFactorRepository
-                .findFirstBySectorAndSubsectorAndSubsubsectorAndEmissionFactorNameAndDenominator_Denominator(
-                        sector, subsector, subsubsector, emissionFactorName, denominator);
+                .findFirstBySectorAndSubsectorAndSubsubsectorAndEmissionFactorNameAndDenominator_DenominatorAndEmissionFactorType_EmissionFactorType(
+                        sector, subsector, subsubsector, emissionFactorName, denominator, COMBUSTION_EF_TYPE);
         return ef.map(EmissionFactor::getId);
     }
 
@@ -228,8 +229,8 @@ public class EmissionFactorService extends AbstractLoggingService {
     public Optional<EmissionFactorLookupResult> findEmissionFactorLookupBySelection(String sector, String subsector,
             String subsubsector, String emissionFactorName, String denominator) {
         Optional<EmissionFactor> ef = emissionFactorRepository
-                .findFirstBySectorAndSubsectorAndSubsubsectorAndEmissionFactorNameAndDenominator_Denominator(
-                        sector, subsector, subsubsector, emissionFactorName, denominator);
+                .findFirstBySectorAndSubsectorAndSubsubsectorAndEmissionFactorNameAndDenominator_DenominatorAndEmissionFactorType_EmissionFactorType(
+                        sector, subsector, subsubsector, emissionFactorName, denominator, COMBUSTION_EF_TYPE);
         return ef.map(e -> {
             java.math.BigDecimal val = e.getEmissionFactorValue() != null ? e.getEmissionFactorValue().getValue() : null;
             return new EmissionFactorLookupResult(e.getId(), val != null ? val.doubleValue() : null);
