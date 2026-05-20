@@ -176,6 +176,10 @@ public class CalculationResultService extends AbstractLoggingService {
             return processPrecursorFormula(formula, calculation, allAnswers);
         }
 
+        if ("ALU_EXTERNAL_UNWROUGHT_EMBEDDED_EMISSIONS".equals(formula.getCode())) {
+            return processExternalUnwroughtFormula(formula, calculation, allAnswers);
+        }
+
         if ("ALU_OWN_PLANT_ELECTRICITY_EMISSIONS".equals(formula.getCode())) {
             return processOwnPlantFormula(formula, calculation, allAnswers, reportYear);
         }
@@ -360,12 +364,14 @@ public class CalculationResultService extends AbstractLoggingService {
             case "ALU_SECONDARY_EMBEDDED_DEFAULT":
                 return "NO".equals(getAnswerOptionCode(allAnswers, "ALU_SECONDARY_EMBEDDED_EMISSIONS"));
 
-            // External suppliers embedded: single-visit step
+            // External suppliers embedded: legacy yes/no step (superseded by repeatable entry rows)
             case "ALU_EXTERNAL_EMBEDDED_WITH_VALUE":
-                return "YES".equals(getAnswerOptionCode(allAnswers, "ALU_EXTERNAL_EMBEDDED_DATA"))
-                    || "YES".equals(getAnswerOptionCode(allAnswers, "ALU_OWN_EMBEDDED_EMISSIONS"));
+                return !hasExternalUnwroughtEntries(allAnswers)
+                    && ("YES".equals(getAnswerOptionCode(allAnswers, "ALU_EXTERNAL_EMBEDDED_DATA"))
+                        || "YES".equals(getAnswerOptionCode(allAnswers, "ALU_OWN_EMBEDDED_EMISSIONS")));
             case "ALU_EXTERNAL_EMBEDDED_DEFAULT":
-                return "NO".equals(getAnswerOptionCode(allAnswers, "ALU_EXTERNAL_EMBEDDED_DATA"));
+                return !hasExternalUnwroughtEntries(allAnswers)
+                    && "NO".equals(getAnswerOptionCode(allAnswers, "ALU_EXTERNAL_EMBEDDED_DATA"));
 
             default:
                 return true;
@@ -418,6 +424,12 @@ public class CalculationResultService extends AbstractLoggingService {
                 .findFirst()
                 .map(CalculationAnswer::getValueText)
                 .orElse(null);
+    }
+
+    private boolean hasExternalUnwroughtEntries(List<CalculationAnswer> allAnswers) {
+        return allAnswers.stream()
+                .anyMatch(a -> a.getQuestion() != null
+                        && "ALU_EXTERNAL_UNWROUGHT_ENTRY".equals(a.getQuestion().getCode()));
     }
 
     // ---------------------------------------------------------------
@@ -568,28 +580,39 @@ public class CalculationResultService extends AbstractLoggingService {
             Calculation calculation,
             List<CalculationAnswer> allAnswers) {
 
-        String stepCode = formula.getStepCode();
-        if (stepCode == null) return Collections.emptyList();
-
-        List<CalculationAnswer> stepAnswers = allAnswers.stream()
-                .filter(a -> a.getQuestion() != null && stepCode.equals(a.getQuestion().getStepCode()))
+        List<CalculationAnswer> entryAnswers = allAnswers.stream()
+                .filter(a -> a.getQuestion() != null
+                        && "ALU_PRECURSOR_ENTRY".equals(a.getQuestion().getCode()))
                 .toList();
 
-        if (stepAnswers.isEmpty()) return Collections.emptyList();
+        if (entryAnswers.isEmpty()) return Collections.emptyList();
 
         List<CalculationResultItem> items = new ArrayList<>();
         int entryIndex = 0;
+        BigDecimal defaultEmbeddedEf = new BigDecimal("10.49");
 
-        for (CalculationAnswer answer : stepAnswers) {
+        for (CalculationAnswer answer : entryAnswers) {
             String json = answer.getValueText();
             if (json == null || json.isBlank()) continue;
 
             try {
                 JsonNode node = objectMapper.readTree(json);
                 BigDecimal qty = parseBigDecimal(node.has("kolicina") ? node.get("kolicina").asText() : null);
-                BigDecimal embeddedEf = parseBigDecimal(node.has("ugradjene_emisije") ? node.get("ugradjene_emisije").asText() : null);
+                if (qty == null) continue;
 
-                if (qty == null || embeddedEf == null) continue;
+                String emisijePoznate = node.has("emisije_poznate") ? node.get("emisije_poznate").asText() : null;
+                BigDecimal embeddedEf;
+                if ("YES".equalsIgnoreCase(emisijePoznate)) {
+                    embeddedEf = parseBigDecimal(
+                            node.has("ugradjene_emisije") ? node.get("ugradjene_emisije").asText() : null);
+                } else if (emisijePoznate == null || emisijePoznate.isBlank()) {
+                    embeddedEf = parseBigDecimal(
+                            node.has("ugradjene_emisije") ? node.get("ugradjene_emisije").asText() : null);
+                } else {
+                    embeddedEf = defaultEmbeddedEf;
+                }
+
+                if (embeddedEf == null) continue;
 
                 Map<String, BigDecimal> variables = new LinkedHashMap<>();
                 Map<String, String> variableUnits = new LinkedHashMap<>();
@@ -606,6 +629,81 @@ public class CalculationResultService extends AbstractLoggingService {
                 entryIndex++;
             } catch (Exception e) {
                 log.warn("Failed to parse precursor JSON for answerId={}: {}", answer.getId(), e.getMessage());
+            }
+        }
+
+        return items;
+    }
+
+    // ---------------------------------------------------------------
+    // EXTERNAL UNWROUGHT (JSON per row, optional embedded EF)
+    // ---------------------------------------------------------------
+    private List<CalculationResultItem> processExternalUnwroughtFormula(
+            CalculationFormula formula,
+            Calculation calculation,
+            List<CalculationAnswer> allAnswers) {
+
+        List<CalculationAnswer> entryAnswers = allAnswers.stream()
+                .filter(a -> a.getQuestion() != null
+                        && "ALU_EXTERNAL_UNWROUGHT_ENTRY".equals(a.getQuestion().getCode()))
+                .toList();
+
+        if (entryAnswers.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        List<CalculationResultItem> items = new ArrayList<>();
+        int entryIndex = 0;
+        BigDecimal defaultEmbeddedEf = new BigDecimal("10.49");
+
+        for (CalculationAnswer answer : entryAnswers) {
+            String json = answer.getValueText();
+            if (json == null || json.isBlank()) {
+                continue;
+            }
+
+            try {
+                JsonNode node = objectMapper.readTree(json);
+                BigDecimal qty = parseBigDecimal(node.has("kolicina") ? node.get("kolicina").asText() : null);
+                if (qty == null) {
+                    continue;
+                }
+
+                String clanicaEu = node.has("clanica_eu") ? node.get("clanica_eu").asText() : null;
+                String emisijePoznate = node.has("emisije_poznate") ? node.get("emisije_poznate").asText() : null;
+                BigDecimal embeddedEf;
+                if ("EU_MEMBER".equalsIgnoreCase(clanicaEu)) {
+                    embeddedEf = defaultEmbeddedEf;
+                } else if ("YES".equalsIgnoreCase(emisijePoznate)) {
+                    embeddedEf = parseBigDecimal(
+                            node.has("ugradjene_emisije") ? node.get("ugradjene_emisije").asText() : null);
+                } else {
+                    embeddedEf = defaultEmbeddedEf;
+                }
+
+                if (embeddedEf == null) {
+                    continue;
+                }
+
+                Map<String, BigDecimal> variables = new LinkedHashMap<>();
+                Map<String, String> variableUnits = new LinkedHashMap<>();
+                variables.put("QTY", qty);
+                variables.put("EMBEDDED_EF", embeddedEf);
+                variableUnits.put("QTY", "kg");
+                variableUnits.put("EMBEDDED_EF", "kgCO2e/kg");
+
+                BigDecimal result = ExpressionEvaluator.evaluate(formula.getExpression(), variables);
+                if (result == null) {
+                    continue;
+                }
+
+                CalculationResultItem item = buildItem(
+                        formula, answer.getPassCode(), entryIndex, variables, variableUnits, result);
+                items.add(item);
+                entryIndex++;
+            } catch (Exception e) {
+                log.warn("Failed to parse external unwrought JSON for answerId={}: {}",
+                        answer.getId(), e.getMessage());
             }
         }
 
@@ -857,7 +955,11 @@ public class CalculationResultService extends AbstractLoggingService {
         if ("ALU_AE_FREQUENCY".equals(questionCode)) return "1/day";
         if ("ALU_GRID_CONSUMPTION_AMOUNT".equals(questionCode) || "ALU_OWN_PLANT_CONSUMPTION".equals(questionCode) || "ALU_PPA_ELECTRICITY_CONSUMPTION".equals(questionCode)) return "kWh";
         if (questionCode.contains("_QTY") || "ALU_SCRAP_TONNES".equals(questionCode)) return "kg";
-        if ("ALU_EXTERNAL_EMBEDDED_VALUE".equals(questionCode) || "ALU_PRECURSOR_ENTRY".equals(questionCode)) return "kgCO2e/kg";
+        if ("ALU_EXTERNAL_EMBEDDED_VALUE".equals(questionCode)
+                || "ALU_PRECURSOR_ENTRY".equals(questionCode)
+                || "ALU_EXTERNAL_UNWROUGHT_ENTRY".equals(questionCode)) {
+            return "kgCO2e/kg";
+        }
 
         String fromLabel = extractUnitFromText(answer.getQuestion().getLabel());
         if (fromLabel != null) return fromLabel;
