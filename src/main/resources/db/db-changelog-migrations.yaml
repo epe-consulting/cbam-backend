@@ -425,6 +425,56 @@ databaseChangeLog:
             stripComments: false
 
   - changeSet:
+      id: pre-029-sync-questions-with-frontend-flow
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/pre/029-sync-questions-with-frontend-flow.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: pre-030-external-unwrought-entry-step
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/pre/030-external-unwrought-entry-step.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: pre-031-create-cn-codes-table
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/pre/031-create-cn-codes-table.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: pre-032-create-countries-table
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/pre/032-create-countries-table.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: post-016-seed-countries
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/016-seed-countries.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
       id: post-015-seed-emissions-input-formula
       author: cbam
       changes:

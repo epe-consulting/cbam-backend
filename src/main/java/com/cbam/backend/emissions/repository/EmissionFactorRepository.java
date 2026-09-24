@@ -41,13 +41,40 @@ public interface EmissionFactorRepository extends JpaRepository<EmissionFactor, 
     @Query("SELECT DISTINCT e.subsubsector FROM EmissionFactor e WHERE e.sector = :sector AND e.subsector = :subsector AND e.subsubsector IS NOT NULL ORDER BY e.subsubsector")
     List<String> findDistinctSubsubsectorsBySectorAndSubsector(@Param("sector") String sector, @Param("subsector") String subsector);
 
-    @Query("SELECT DISTINCT e.emissionFactorName FROM EmissionFactor e WHERE e.sector = :sector AND e.subsector = :subsector AND (e.subsubsector = :subsubsector OR (e.subsubsector IS NULL AND :subsubsector IS NULL)) ORDER BY e.emissionFactorName")
+    @Query("""
+            SELECT DISTINCT e.emissionFactorName
+            FROM EmissionFactor e
+            JOIN e.emissionFactorType eft
+            WHERE e.sector = :sector
+              AND e.subsector = :subsector
+              AND (e.subsubsector = :subsubsector OR (e.subsubsector IS NULL AND :subsubsector IS NULL))
+              AND eft.emissionFactorType = 'Main'
+            ORDER BY e.emissionFactorName
+            """)
     List<String> findDistinctEmissionFactorNamesBySectorAndSubsectorAndSubsubsector(@Param("sector") String sector, @Param("subsector") String subsector, @Param("subsubsector") String subsubsector);
 
-    @Query("SELECT DISTINCT d.denominator FROM EmissionFactor e JOIN e.denominator d WHERE e.sector = :sector AND e.subsector = :subsector AND (e.subsubsector = :subsubsector OR (e.subsubsector IS NULL AND :subsubsector IS NULL)) AND e.emissionFactorName = :emissionFactorName ORDER BY d.denominator")
+    @Query("""
+            SELECT DISTINCT d.denominator
+            FROM EmissionFactor e
+            JOIN e.denominator d
+            JOIN e.emissionFactorType eft
+            WHERE e.sector = :sector
+              AND e.subsector = :subsector
+              AND (e.subsubsector = :subsubsector OR (e.subsubsector IS NULL AND :subsubsector IS NULL))
+              AND e.emissionFactorName = :emissionFactorName
+              AND eft.emissionFactorType = 'Main'
+            ORDER BY d.denominator
+            """)
     List<String> findDistinctDenominatorsBySectorAndSubsectorAndSubsubsectorAndEmissionFactorName(@Param("sector") String sector, @Param("subsector") String subsector, @Param("subsubsector") String subsubsector, @Param("emissionFactorName") String emissionFactorName);
 
-    Optional<EmissionFactor> findFirstBySectorAndSubsectorAndSubsubsectorAndEmissionFactorNameAndDenominator_Denominator(String sector, String subsector, String subsubsector, String emissionFactorName, String denominator);
+    Optional<EmissionFactor> findFirstBySectorAndSubsectorAndSubsubsectorAndEmissionFactorNameAndDenominator_DenominatorAndEmissionFactorType_EmissionFactorType(
+            String sector,
+            String subsector,
+            String subsubsector,
+            String emissionFactorName,
+            String denominator,
+            String emissionFactorType
+    );
 
     /**
      * Finds the grid electricity emission factor by country (subsubsector).
