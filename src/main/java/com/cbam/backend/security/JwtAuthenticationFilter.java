@@ -28,8 +28,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         String requestPath = request.getRequestURI();
         
         // Skip JWT filter for public endpoints
-        if (requestPath.startsWith("/auth/") || 
-            requestPath.startsWith("/health") || 
+        if (requestPath.startsWith("/auth/") ||
+            requestPath.startsWith("/health") ||
+            requestPath.startsWith("/demo-request") ||
+            requestPath.startsWith("/cost-calculator") ||
             requestPath.equals("/")) {
             filterChain.doFilter(request, response);
             return;
