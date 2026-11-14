@@ -20,9 +20,13 @@
     hibernate:
       ddl-auto: validate
 
-  logging:
-    level:
-      root: INFO
-      com.cbam: DEBUG
-      org.springframework: INFO
-      org.hibernate.SQL: WARN
+cbam:
+  reports:
+    storage-path: ${REPORTS_STORAGE_PATH:/data/reports}
+
+logging:
+  level:
+    root: INFO
+    com.cbam: DEBUG
+    org.springframework: INFO
+    org.hibernate.SQL: WARN

@@ -25,12 +25,15 @@ slack:
   demo-webhook-url: ${SLACK_DEMO_WEBHOOK_URL:}
 
 # Cost calculator: Panonia fee + published CBAM certificate reference price.
+# Reports: local/Railway Volume path (set REPORTS_STORAGE_PATH=/data/reports on Railway).
 cbam:
   cost-calculator:
     platform-annual-fee-bam: ${CBAM_PLATFORM_FEE_BAM:1200}
     certificate-price-eur: ${CBAM_CERTIFICATE_PRICE_EUR:82.32}
     # Max 1 compare request per IP within this window (seconds)
     rate-limit-window-seconds: ${CBAM_COST_CALC_RATE_LIMIT_SECONDS:60}
+  reports:
+    storage-path: ${REPORTS_STORAGE_PATH:./data/reports}
 
 logging:
   level:
