@@ -1,15 +1,15 @@
-  server:
-    port: 8080
+server:
+  port: ${PORT:8080}
 
-  jwt:
-    secret: 'aEidtaevxHzs/1km0Wxh9XckYiBu/LfS7JsxpudRplI='
-    expiration: 3600000
+jwt:
+  secret: 'aEidtaevxHzs/1km0Wxh9XckYiBu/LfS7JsxpudRplI='
+  expiration: 3600000
 
-  
+spring:
   datasource:
-    url: jdbc:postgresql://localhost:5432/cbam
-    username: cbamUser
-    password: cbamPass
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/cbam}
+    username: ${SPRING_DATASOURCE_USERNAME:cbamUser}
+    password: ${SPRING_DATASOURCE_PASSWORD:cbamPass}
     driver-class-name: org.postgresql.Driver
 
   liquibase:
