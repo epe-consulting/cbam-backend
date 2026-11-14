@@ -14,17 +14,30 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Compares annual CBAM certificate cost under EU default values vs actual (verified) SEE,
+ * including Panonia platform fee and verifier cost on the actual path.
+ * <p>
+ * Certificate estimate follows the definitive-period structure:
+ * certificates ≈ quantity × max(0, SEE − productBenchmark × cbamFactor)
+ * then × published certificate price (EUR / tCO₂e).
+ */
 @Service
 public class CostCalculatorService extends AbstractLoggingService {
 
-    /** Official BAM peg: 1 EUR = 1.95583 BAM → EUR = BAM / 1.95583 */
+    /** Official BAM peg: 1 EUR = 1.95583 BAM */
     private static final BigDecimal BAM_PER_EUR = new BigDecimal("1.95583");
     private static final int MONEY_SCALE = 2;
     private static final int EMISSION_SCALE = 4;
 
+    /**
+     * CBAM factor for calendar year 2026 (definitive phase phase-in).
+     * Increases in later years as free allocation is phased out.
+     */
+    private static final BigDecimal CBAM_FACTOR_2026 = new BigDecimal("0.025");
+
     private final BigDecimal platformAnnualFeeBam;
     private final BigDecimal certificatePriceEur;
-
     private final Map<String, CategoryDefaults> categoryDefaults;
 
     public CostCalculatorService(
@@ -42,9 +55,10 @@ public class CostCalculatorService extends AbstractLoggingService {
                         .code(c.code())
                         .name(c.name())
                         .quantityUnit(c.quantityUnit())
-                        .suggestedDefaultSee(c.defaultSee())
+                        .suggestedDefaultSee(c.defaultSeeWithMarkup())
                         .suggestedActualSee(c.actualSee())
                         .suggestedVerificationCostBam(c.verificationCostBam())
+                        .productBenchmark(c.productBenchmark())
                         .markupPercent(c.markupPercent())
                         .notes(c.notes())
                         .build())
@@ -55,15 +69,16 @@ public class CostCalculatorService extends AbstractLoggingService {
                 .platformAnnualFeeEur(bamToEur(platformAnnualFeeBam))
                 .bamToEurRate(BigDecimal.ONE.divide(BAM_PER_EUR, 6, RoundingMode.HALF_UP))
                 .certificatePriceEur(certificatePriceEur)
-                .certificatePriceLabel("EU CBAM Q3 2026 published price")
+                .certificatePriceLabel("EU CBAM Q3 2026 published price (€82.32 / tCO₂e)")
+                .cbamFactor(CBAM_FACTOR_2026)
+                .cbamFactorYear(2026)
                 .defaultMarkupPercent(10)
-                .quantityUnitHint("Use tonnes for goods; MWh for electricity.")
+                .quantityUnitHint("Use tonnes for goods; MWh for electricity. Defaults already include the 2026 default-value mark-up.")
                 .categories(categories)
                 .build();
     }
 
     public CostCalculatorResponse calculate(CostCalculatorRequest request) {
-        // Honeypot: bots that autofill hidden fields are rejected quietly.
         if (request.getWebsite() != null && !request.getWebsite().isBlank()) {
             throw new BadRequestException("Invalid request");
         }
@@ -75,17 +90,22 @@ public class CostCalculatorService extends AbstractLoggingService {
         }
 
         BigDecimal quantity = request.getAnnualQuantity();
-        BigDecimal defaultSee = firstNonNull(request.getDefaultSpecificEmbeddedEmissions(), category.defaultSee());
+        BigDecimal defaultSee = firstNonNull(request.getDefaultSpecificEmbeddedEmissions(), category.defaultSeeWithMarkup());
         BigDecimal actualSee = firstNonNull(request.getActualSpecificEmbeddedEmissions(), category.actualSee());
         BigDecimal verificationBam = firstNonNull(request.getVerificationCostBam(), category.verificationCostBam());
         BigDecimal certPrice = firstNonNull(request.getCertificatePriceEur(), certificatePriceEur);
+        BigDecimal benchmark = firstNonNull(request.getProductBenchmark(), category.productBenchmark());
+        boolean applyFreeAllocation = request.getApplyFreeAllocation() == null || Boolean.TRUE.equals(request.getApplyFreeAllocation());
 
-        if (actualSee.compareTo(defaultSee) > 0) {
-            log.info("Actual SEE ({}) is higher than default SEE ({}) for {}", actualSee, defaultSee, code);
-        }
+        BigDecimal freeAllocPerTonne = applyFreeAllocation
+                ? benchmark.multiply(CBAM_FACTOR_2026).setScale(EMISSION_SCALE, RoundingMode.HALF_UP)
+                : BigDecimal.ZERO.setScale(EMISSION_SCALE, RoundingMode.HALF_UP);
 
-        BigDecimal defaultCertificates = quantity.multiply(defaultSee).setScale(EMISSION_SCALE, RoundingMode.HALF_UP);
-        BigDecimal actualCertificates = quantity.multiply(actualSee).setScale(EMISSION_SCALE, RoundingMode.HALF_UP);
+        BigDecimal defaultNetSee = maxZero(defaultSee.subtract(freeAllocPerTonne));
+        BigDecimal actualNetSee = maxZero(actualSee.subtract(freeAllocPerTonne));
+
+        BigDecimal defaultCertificates = quantity.multiply(defaultNetSee).setScale(EMISSION_SCALE, RoundingMode.HALF_UP);
+        BigDecimal actualCertificates = quantity.multiply(actualNetSee).setScale(EMISSION_SCALE, RoundingMode.HALF_UP);
 
         BigDecimal defaultCbamEur = money(defaultCertificates.multiply(certPrice));
         BigDecimal actualCbamEur = money(actualCertificates.multiply(certPrice));
@@ -94,17 +114,16 @@ public class CostCalculatorService extends AbstractLoggingService {
 
         BigDecimal actualTotalEur = money(actualCbamEur.add(platformEur).add(verificationEur));
         BigDecimal defaultTotalEur = defaultCbamEur;
-
         BigDecimal savingsEur = money(defaultTotalEur.subtract(actualTotalEur));
         boolean preferActual = savingsEur.compareTo(BigDecimal.ZERO) > 0;
 
         String recommendation = preferActual ? "ACTUAL_CBAM" : "DEFAULT_VALUES";
         String message = preferActual
                 ? String.format(
-                "Measuring actual emissions with Panonia looks cheaper by about %s BAM/year (≈ %s EUR).",
+                "Measuring actual emissions with Panonia looks cheaper by about %s BAM/year (≈ %s EUR), after 2026 free-allocation adjustment.",
                 money(savingsEur.multiply(BAM_PER_EUR)), savingsEur)
                 : String.format(
-                "Using EU default values looks cheaper by about %s BAM/year (≈ %s EUR) for this volume.",
+                "Using EU default values looks cheaper by about %s BAM/year (≈ %s EUR) for this volume, after 2026 free-allocation adjustment.",
                 money(savingsEur.abs().multiply(BAM_PER_EUR)), savingsEur.abs());
 
         return CostCalculatorResponse.builder()
@@ -115,6 +134,11 @@ public class CostCalculatorService extends AbstractLoggingService {
                 .quantityUnit(category.quantityUnit())
                 .defaultSpecificEmbeddedEmissions(defaultSee)
                 .actualSpecificEmbeddedEmissions(actualSee)
+                .productBenchmark(benchmark)
+                .cbamFactor(CBAM_FACTOR_2026)
+                .freeAllocationPerUnit(freeAllocPerTonne)
+                .defaultNetSeeAfterFreeAllocation(defaultNetSee)
+                .actualNetSeeAfterFreeAllocation(actualNetSee)
                 .certificatePriceEur(certPrice)
                 .defaultPathCertificates(defaultCertificates)
                 .actualPathCertificates(actualCertificates)
@@ -133,39 +157,47 @@ public class CostCalculatorService extends AbstractLoggingService {
                 .recommendation(recommendation)
                 .recommendationMessage(message)
                 .disclaimer(
-                        "Informative estimate only. Excludes free-allocation adjustment and carbon price already paid abroad. "
-                                + "Default SEE figures are indicative sector references with 2026 mark-up; replace them with official EU defaults for your CN code and origin when available. "
-                                + "Not a CBAM declaration.")
+                        "Informative screening estimate for 2026. "
+                                + "Certificates ≈ quantity × max(0, SEE − product benchmark × CBAM factor 2.5%). "
+                                + "Default SEE values are sector references already including the 2026 default-value mark-up (10%, or 1% for fertilisers) "
+                                + "aligned with Commission definitive-period practice; replace with the official default for your exact CN code and country of origin when available. "
+                                + "Does not deduct a carbon price already paid abroad. Not a CBAM declaration or legal advice.")
                 .build();
     }
 
+    /**
+     * Reference defaults:
+     * - Aluminium default 4.115 matches published 2026 worked example (profiles / mark-up included).
+     * - Other sectors: order-of-magnitude from public CBAM default/benchmark guidance; mark-up applied.
+     * - Product benchmarks: indicative Annex product benchmarks used only for free-allocation adjustment.
+     */
     private static Map<String, CategoryDefaults> buildCategoryDefaults() {
         Map<String, CategoryDefaults> map = new LinkedHashMap<>();
-        // Indicative SEE (tCO₂e/t) incl. ~10% 2026 mark-up on defaults; actuals are optimistic efficient-plant references.
         map.put("ALUMINIUM", new CategoryDefaults(
                 "ALUMINIUM", "Aluminium", "t",
-                bd("4.115"), bd("1.800"), bd("5000"), 10,
-                "Default ≈ primary/secondary blend with 2026 mark-up; adjust to your CN + origin."));
+                bd("4.115"), bd("1.500"), bd("1.490"), bd("5000"), 10,
+                "Default 4.115 tCO₂e/t matches a published 2026 aluminium profiles example (incl. 10% mark-up). "
+                        + "Actual ~1.5 assumes efficient secondary-heavy production — replace with your verified SEE."));
         map.put("IRON_AND_STEEL", new CategoryDefaults(
                 "IRON_AND_STEEL", "Iron and Steel", "t",
-                bd("2.100"), bd("1.200"), bd("6000"), 10,
-                "Indicative flat/long steel default vs efficient mill."));
+                bd("2.210"), bd("0.650"), bd("1.310"), bd("6000"), 10,
+                "Default ≈ BF-BOF style goods with 2026 mark-up. Actual ~0.65 reflects efficient EAF/scrap route — adjust to your mill."));
         map.put("CEMENT", new CategoryDefaults(
                 "CEMENT", "Cement", "t",
-                bd("0.850"), bd("0.650"), bd("4500"), 10,
-                "Indicative clinker/cement defaults."));
+                bd("0.850"), bd("0.620"), bd("0.693"), bd("4500"), 10,
+                "Default ≈ grey cement / clinker blend with mark-up. Actual assumes a more efficient kiln — replace with installation data."));
         map.put("FERTILIZERS", new CategoryDefaults(
                 "FERTILIZERS", "Fertilizers", "t",
-                bd("2.500"), bd("1.800"), bd("5500"), 1,
-                "Fertilisers use a lower default mark-up (1% in 2026)."));
+                bd("2.525"), bd("1.900"), bd("1.570"), bd("5500"), 1,
+                "Fertilisers use a 1% default mark-up in 2026. Values are ammonia/nitrate-order references — use CN-specific official defaults when known."));
         map.put("HYDROGEN", new CategoryDefaults(
                 "HYDROGEN", "Hydrogen", "t",
-                bd("10.000"), bd("6.000"), bd("7000"), 10,
-                "Indicative grey vs lower-carbon hydrogen."));
+                bd("11.000"), bd("3.000"), bd("6.840"), bd("7000"), 10,
+                "Default ≈ grey hydrogen intensity with mark-up. Actual ~3 assumes lower-carbon production — replace with verified SEE."));
         map.put("ELECTRICITY", new CategoryDefaults(
                 "ELECTRICITY", "Electricity", "MWh",
-                bd("0.700"), bd("0.450"), bd("4000"), 10,
-                "Use MWh for quantity; grid-factor style defaults."));
+                bd("0.770"), bd("0.400"), bd("0.000"), bd("4000"), 10,
+                "Quantity in MWh. Grid-style default with mark-up; free-allocation benchmark set to 0 for this screening estimate."));
         return map;
     }
 
@@ -189,12 +221,19 @@ public class CostCalculatorService extends AbstractLoggingService {
         return preferred != null ? preferred : fallback;
     }
 
+    private static BigDecimal maxZero(BigDecimal value) {
+        return value.compareTo(BigDecimal.ZERO) < 0
+                ? BigDecimal.ZERO.setScale(EMISSION_SCALE, RoundingMode.HALF_UP)
+                : value.setScale(EMISSION_SCALE, RoundingMode.HALF_UP);
+    }
+
     private record CategoryDefaults(
             String code,
             String name,
             String quantityUnit,
-            BigDecimal defaultSee,
+            BigDecimal defaultSeeWithMarkup,
             BigDecimal actualSee,
+            BigDecimal productBenchmark,
             BigDecimal verificationCostBam,
             int markupPercent,
             String notes

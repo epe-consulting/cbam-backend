@@ -19,6 +19,8 @@ public class CostCalculatorDefaultsResponse {
     private BigDecimal bamToEurRate;
     private BigDecimal certificatePriceEur;
     private String certificatePriceLabel;
+    private BigDecimal cbamFactor;
+    private int cbamFactorYear;
     private int defaultMarkupPercent;
     private String quantityUnitHint;
     private List<ProductCategoryCostDefaults> categories;
@@ -34,6 +36,7 @@ public class CostCalculatorDefaultsResponse {
         private BigDecimal suggestedDefaultSee;
         private BigDecimal suggestedActualSee;
         private BigDecimal suggestedVerificationCostBam;
+        private BigDecimal productBenchmark;
         private int markupPercent;
         private String notes;
     }

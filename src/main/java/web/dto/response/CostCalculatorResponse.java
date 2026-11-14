@@ -21,6 +21,11 @@ public class CostCalculatorResponse {
 
     private BigDecimal defaultSpecificEmbeddedEmissions;
     private BigDecimal actualSpecificEmbeddedEmissions;
+    private BigDecimal productBenchmark;
+    private BigDecimal cbamFactor;
+    private BigDecimal freeAllocationPerUnit;
+    private BigDecimal defaultNetSeeAfterFreeAllocation;
+    private BigDecimal actualNetSeeAfterFreeAllocation;
     private BigDecimal certificatePriceEur;
 
     private BigDecimal defaultPathCertificates;
@@ -40,7 +45,6 @@ public class CostCalculatorResponse {
 
     private BigDecimal savingsEur;
     private BigDecimal savingsBam;
-    /** DEFAULT_VALUES or ACTUAL_CBAM */
     private String recommendation;
     private String recommendationMessage;
     private String disclaimer;
