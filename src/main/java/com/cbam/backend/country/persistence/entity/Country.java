@@ -29,6 +29,10 @@ public class Country {
     @Column(name = "is_eu", nullable = false)
     private Boolean isEu = false;
 
+    /** Outside CBAM per CBAM-R Annex III pt 1 (Iceland, Liechtenstein, Norway, Switzerland). */
+    @Column(name = "is_cbam_exempt", nullable = false)
+    private Boolean isCbamExempt = false;
+
     @Column(name = "sort_order", nullable = false)
     private Integer sortOrder = 0;
 

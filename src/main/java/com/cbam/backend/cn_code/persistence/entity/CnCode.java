@@ -32,6 +32,14 @@ public class CnCode {
     @Column(name = "sort_order", nullable = false)
     private Integer sortOrder = 0;
 
+    /** CBAM sector, e.g. ALUMINIUM or IRON_AND_STEEL (pre/033). */
+    @Column(name = "sector", length = 64)
+    private String sector;
+
+    /** Aggregated goods category per 2025/2547 Annex I pt 2 Table 1 (pre/033). */
+    @Column(name = "aggregated_goods_category", length = 128)
+    private String aggregatedGoodsCategory;
+
     @Column(name = "is_active", nullable = false)
     private Boolean isActive = true;
 

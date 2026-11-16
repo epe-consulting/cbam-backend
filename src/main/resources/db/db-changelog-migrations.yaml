@@ -484,6 +484,116 @@ databaseChangeLog:
             splitStatements: true
             stripComments: false
 
+  - changeSet:
+      id: pre-033-cn-codes-sector-and-iron-steel
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/pre/033-cn-codes-sector-and-iron-steel.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: pre-034-create-cbam-default-value-table
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/pre/034-create-cbam-default-value-table.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: pre-035-create-cbam-standard-factor-table
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/pre/035-create-cbam-standard-factor-table.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: post-017-seed-cbam-default-values
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/017-seed-cbam-default-values.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: post-018-seed-cbam-standard-factors
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/018-seed-cbam-standard-factors.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: pre-036-is-steel-wizard-schema
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/pre/036-is-steel-wizard-schema.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: post-019-seed-cbam-default-values-all-countries
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/019-seed-cbam-default-values-all-countries.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: post-020-seed-cbam-grid-ef-defaults
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/020-seed-cbam-grid-ef-defaults.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: post-021-seed-is-reference-extras
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/021-seed-is-reference-extras.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: post-022-seed-is-wizard
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/022-seed-is-wizard.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: post-023-is-installation-from-settings
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/023-is-installation-from-settings.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
 #  - changeSet:
 #      id: post-009-question-data-3
 #      author: cbam

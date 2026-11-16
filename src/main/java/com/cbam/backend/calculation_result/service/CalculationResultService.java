@@ -17,6 +17,10 @@ import com.cbam.backend.calculation_result.repository.CalculationResultRepositor
 import com.cbam.backend.common.service.AbstractLoggingService;
 import com.cbam.backend.emissions.persistence.entity.EmissionFactor;
 import com.cbam.backend.emissions.repository.EmissionFactorRepository;
+import com.cbam.backend.ironsteel.SteelSector;
+import com.cbam.backend.installation.persistence.entity.Installation;
+import com.cbam.backend.installation.repository.InstallationRepository;
+import com.cbam.backend.ironsteel.service.SteelResultCalculator;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -72,6 +76,12 @@ public class CalculationResultService extends AbstractLoggingService {
     @Autowired
     private ObjectMapper objectMapper;
 
+    @Autowired
+    private SteelResultCalculator steelResultCalculator;
+
+    @Autowired
+    private InstallationRepository installationRepository;
+
     /**
      * Computes all applicable formulas for the given calculation and stores results.
      * Deletes any previous result before recomputing.
@@ -83,7 +93,6 @@ public class CalculationResultService extends AbstractLoggingService {
 
         Calculation calculation = calculationService.getById(calculationId);
         String country = calculation.getCompany() != null ? calculation.getCompany().getCountry() : null;
-        int reportYear = DEFAULT_REPORT_YEAR;
 
         resultRepository.findByCalculation_Id(calculationId).ifPresent(existing -> {
             log.info("Deleting existing result id={} for calculationId={}", existing.getId(), calculationId);
@@ -91,8 +100,17 @@ public class CalculationResultService extends AbstractLoggingService {
             resultRepository.flush();
         });
 
-        List<CalculationFormula> formulas = formulaRepository.findByIsActiveTrue();
         List<CalculationAnswer> allAnswers = answerRepository.findByCalculation_IdOrderByIdAsc(calculationId);
+        boolean steel = SteelSector.isSteelCalculation(allAnswers);
+        if (steel) {
+            return computeSteel(calculation, allAnswers, calculationId);
+        }
+        // Aluminium (and any non-steel) calculation: unchanged behaviour (all active formulas,
+        // DEFAULT_REPORT_YEAR), except that IRON_AND_STEEL-flow formulas are never run.
+        int reportYear = DEFAULT_REPORT_YEAR;
+        List<CalculationFormula> formulas = formulaRepository.findByIsActiveTrue().stream()
+                        .filter(f -> !SteelSector.FLOW_CODE.equals(f.getFlowCode()))
+                        .collect(Collectors.toList());
 
         log.info("Loaded {} active formulas and {} answers for calculationId={}", formulas.size(), allAnswers.size(), calculationId);
 
@@ -157,6 +175,68 @@ public class CalculationResultService extends AbstractLoggingService {
         result = resultRepository.save(result);
 
         log.info("Computed {} result items, total emissions={} for calculationId={}", allItems.size(), total, calculationId);
+        logEnd("CalculationResultService#computeAndStore");
+        return result;
+    }
+
+    /**
+     * Iron and steel: result computed by {@link SteelResultCalculator} (spec §6). Only
+     * IRON_AND_STEEL-flow formulas may additionally run through the generic loop; their items
+     * are informational and not part of total_emissions (= sum of IS_RESULT_EMBEDDED_TOTAL).
+     */
+    /**
+     * Country of the Settings installation selected on IS_GENERAL (IS_INSTALLATION_REF).
+     * The installation must belong to the calculation's company; otherwise null is returned
+     * and the steel calculator warns IS_W_INSTALLATION_MISSING.
+     */
+    private String resolveSettingsInstallationCountry(Calculation calculation, List<CalculationAnswer> allAnswers) {
+        Optional<Long> ref = SteelResultCalculator.installationRef(allAnswers);
+        if (ref.isEmpty() || installationRepository == null) {
+            return null;
+        }
+        Optional<Installation> inst = installationRepository.findById(ref.get());
+        Long companyId = calculation.getCompany() != null ? calculation.getCompany().getId() : null;
+        if (inst.isEmpty() || companyId == null || !companyId.equals(inst.get().getCompanyId())) {
+            log.warn("Steel calculationId={} references installation id={} that is missing or not owned by companyId={}",
+                    calculation.getId(), ref.get(), companyId);
+            return null;
+        }
+        return inst.get().getCountry();
+    }
+
+    private CalculationResult computeSteel(Calculation calculation, List<CalculationAnswer> allAnswers,
+            Long calculationId) {
+        SteelResultCalculator.Outcome outcome =
+                steelResultCalculator.compute(allAnswers, resolveSettingsInstallationCountry(calculation, allAnswers));
+        CalculationResult result = new CalculationResult();
+        result.setCalculation(calculation);
+        result.setReportYear(outcome.reportYear() != null ? outcome.reportYear() : 0);
+        boolean periodError = outcome.warnings().stream()
+                .anyMatch(w -> "IS_E_PERIOD".equals(w.get("code")));
+        result.setStatus(outcome.reportYear() == null || periodError ? "ERROR" : "COMPUTED");
+        List<CalculationResultItem> allItems = new ArrayList<>(outcome.items());
+        String country = calculation.getCompany() != null ? calculation.getCompany().getCountry() : null;
+        for (CalculationFormula formula : formulaRepository.findByFlowCodeAndIsActiveTrue(SteelSector.FLOW_CODE)) {
+            try {
+                allItems.addAll(processFormula(formula, calculation, allAnswers, result.getReportYear(), country));
+            } catch (Exception e) {
+                log.warn("Error processing steel formula code={}: {}", formula.getCode(), e.getMessage(), e);
+            }
+        }
+        result.setTotalEmissions(outcome.totalEmissions());
+        try {
+            result.setWarningsJson(objectMapper.writeValueAsString(outcome.warnings()));
+        } catch (Exception e) {
+            result.setWarningsJson("[]");
+        }
+        result = resultRepository.save(result);
+        for (CalculationResultItem item : allItems) {
+            item.setResult(result);
+        }
+        result.getItems().addAll(allItems);
+        result = resultRepository.save(result);
+        log.info("Computed steel result: {} items, {} warnings, total={} for calculationId={}",
+                allItems.size(), outcome.warnings().size(), outcome.totalEmissions(), calculationId);
         logEnd("CalculationResultService#computeAndStore");
         return result;
     }
