@@ -16,10 +16,22 @@ public class CnCodeService extends AbstractLoggingService {
     @Autowired
     private CnCodeRepository cnCodeRepository;
 
+    /** Sector used when the caller does not ask for one (keeps the pre-steel aluminium list). */
+    public static final String DEFAULT_SECTOR = "ALUMINIUM";
+
     @Transactional(readOnly = true)
     public List<CnCode> getActiveOrdered() {
+        return getActiveOrdered(DEFAULT_SECTOR);
+    }
+
+    /**
+     * Active CN codes of one CBAM sector (ALUMINIUM, IRON_AND_STEEL), ordered by sort_order.
+     */
+    @Transactional(readOnly = true)
+    public List<CnCode> getActiveOrdered(String sector) {
         logStart("CnCodeService#getActiveOrdered");
-        List<CnCode> list = cnCodeRepository.findByIsActiveTrueOrderBySortOrderAsc();
+        String effectiveSector = sector == null || sector.isBlank() ? DEFAULT_SECTOR : sector.trim().toUpperCase();
+        List<CnCode> list = cnCodeRepository.findBySectorAndIsActiveTrueOrderBySortOrderAsc(effectiveSector);
         log.debug("Fetched active CN codes: count={}", list.size());
         logEnd("CnCodeService#getActiveOrdered");
         return list;

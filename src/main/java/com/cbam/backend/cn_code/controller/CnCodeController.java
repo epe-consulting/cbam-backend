@@ -8,6 +8,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.HashMap;
@@ -23,9 +24,11 @@ public class CnCodeController {
 
     @GetMapping("/active")
     @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
-    public ResponseEntity<Map<String, Object>> getActiveOrdered() {
+    public ResponseEntity<Map<String, Object>> getActiveOrdered(
+            @RequestParam(name = "sector", required = false) String sector) {
         try {
-            List<CnCode> cnCodes = cnCodeService.getActiveOrdered();
+            // No sector -> ALUMINIUM (unchanged list for the existing aluminium wizard).
+            List<CnCode> cnCodes = cnCodeService.getActiveOrdered(sector);
 
             Map<String, Object> response = new HashMap<>();
             response.put("success", true);

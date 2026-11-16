@@ -15,4 +15,6 @@ public interface CnCodeRepository extends JpaRepository<CnCode, Long> {
     List<CnCode> findByIsActiveTrueOrderBySortOrderAsc();
 
     List<CnCode> findAllByOrderBySortOrderAsc();
+
+    List<CnCode> findBySectorAndIsActiveTrueOrderBySortOrderAsc(String sector);
 }

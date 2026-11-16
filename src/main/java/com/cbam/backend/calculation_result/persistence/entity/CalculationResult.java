@@ -5,6 +5,8 @@ import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -28,6 +30,11 @@ public class CalculationResult {
 
     @Column(name = "total_emissions", precision = 20, scale = 8)
     private BigDecimal totalEmissions;
+
+    /** Iron & steel warnings/errors as JSON array (null for aluminium). */
+    @Column(name = "warnings_json", columnDefinition = "jsonb")
+    @JdbcTypeCode(SqlTypes.JSON)
+    private String warningsJson;
 
     @Column(name = "status", nullable = false, length = 32)
     private String status = "COMPUTED";

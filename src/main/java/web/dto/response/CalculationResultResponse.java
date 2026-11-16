@@ -22,6 +22,22 @@ public class CalculationResultResponse {
     private Integer reportYear;
     private OffsetDateTime computedAt;
     private List<CalculationResultItemResponse> items;
+    /** Iron & steel warnings ({code, severity, message_bs, context}); empty list otherwise. */
+    private Object warnings;
+
+    private static final com.fasterxml.jackson.databind.ObjectMapper MAPPER =
+            new com.fasterxml.jackson.databind.ObjectMapper();
+
+    private static Object parseWarnings(String json) {
+        if (json == null || json.isBlank()) {
+            return Collections.emptyList();
+        }
+        try {
+            return MAPPER.readTree(json);
+        } catch (Exception e) {
+            return Collections.emptyList();
+        }
+    }
 
     public static CalculationResultResponse from(CalculationResult entity) {
         if (entity == null) return null;
@@ -37,7 +53,8 @@ public class CalculationResultResponse {
                 entity.getStatus(),
                 entity.getReportYear(),
                 entity.getComputedAt(),
-                itemDtos
+                itemDtos,
+                parseWarnings(entity.getWarningsJson())
         );
     }
 }
