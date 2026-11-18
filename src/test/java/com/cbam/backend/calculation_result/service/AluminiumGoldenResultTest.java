@@ -1,12 +1,15 @@
 package com.cbam.backend.calculation_result.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.cbam.backend.anode_effect.persistence.entity.AnodeEffectFrequency;
+import com.cbam.backend.anode_effect.persistence.entity.AnodeEffectOvervoltage;
 import com.cbam.backend.anode_effect.repository.AnodeEffectFrequencyRepository;
 import com.cbam.backend.anode_effect.repository.AnodeEffectOvervoltageRepository;
 import com.cbam.backend.calculation.persistence.entity.Calculation;
@@ -20,8 +23,10 @@ import com.cbam.backend.calculation_result.persistence.entity.CalculationResult;
 import com.cbam.backend.calculation_result.persistence.entity.CalculationResultItem;
 import com.cbam.backend.calculation_result.repository.CalculationResultRepository;
 import com.cbam.backend.company.persistence.entity.Companies;
+import com.cbam.backend.emissions.persistence.entity.Denominator;
 import com.cbam.backend.emissions.persistence.entity.EmissionFactor;
 import com.cbam.backend.emissions.persistence.entity.EmissionFactorValue;
+import com.cbam.backend.emissions.persistence.entity.Nominator;
 import com.cbam.backend.emissions.repository.EmissionFactorRepository;
 import com.cbam.backend.ironsteel.service.SteelResultCalculator;
 import com.cbam.backend.question.persistence.entity.Question;
@@ -42,13 +47,24 @@ import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import web.dto.response.CalculationResultResponse;
 
 /**
  * Golden tests pinning the aluminium results of {@link CalculationResultService}.
  *
- * <p>The expected numbers were captured from the service BEFORE the steel sector
- * groundwork was added. They must never change: any diff means aluminium behaviour changed.
- * Formula expressions mirror the seeded rows in post/content/010 and 015.
+ * <p>The expected numbers were first captured from the service BEFORE the steel sector
+ * groundwork was added. Apart from the change below they must not change: any other diff
+ * means aluminium behaviour changed.
+ *
+ * <p>2026-11-17, approved by the user: unit normalisation (post/content/026, pre/037). All
+ * aluminium emissions items and the total are now in t CO2e. Before, fuel / electricity /
+ * flue gas / embedded / PFC items were kg CO2e and were summed with t CO2 items (anodes,
+ * Söderberg paste, direct+indirect). The expected values were restated by recomputation:
+ * kg-based items / 1000; flue gas = t × Table 3 factor (IR 2025/2547 Annex II G, p. 63); PFC per
+ * IR 2025/2547 Annex II B.7.1-B.7.3, Eq. 21-26 (GWP Annex II G Table 6, p. 64). Anode /
+ * Söderberg / direct+indirect values are unchanged. Steel totals are unchanged.
+ * Formula expressions mirror the seeded rows in post/content/010, 015, pre/030 as updated by
+ * post/content/026 (see {@link FormulaUnitMigrationTest}).
  */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -105,7 +121,7 @@ class AluminiumGoldenResultTest {
 
   @Test
   void answerSetA_fuelAnodesGridPrecursors() {
-    formula("FUEL_COMBUSTION_EMISSIONS", "{QTY} * {EF_VALUE}", null, "FUEL_INPUT");
+    formula("FUEL_COMBUSTION_EMISSIONS", FormulaUnitMigrationTest.EF_PER_UNIT, null, "FUEL_INPUT");
     answerWithEf("FUEL_QTY", "FUEL_INPUT", "1000", "0.2");
     answerWithEf("FUEL_QTY", "FUEL_INPUT", "500", "2.5");
 
@@ -118,13 +134,13 @@ class AluminiumGoldenResultTest {
     answer("ALU_ANODES_QTY", "ALU_ANODES_INPUT", "1000");
     answer("ALU_ANODE_CARBON_PERCENT", "ALU_ANODES_INPUT", "90");
 
-    formula("ALU_GRID_ELECTRICITY_EMISSIONS", "{QTY} * {EF_VALUE}", "ALUMINIUM",
+    formula("ALU_GRID_ELECTRICITY_EMISSIONS", FormulaUnitMigrationTest.EF_PER_UNIT, "ALUMINIUM",
         "ALU_GRID_CONSUMPTION", "QTY", "ALU_GRID_CONSUMPTION_AMOUNT");
     answer("ALU_GRID_CONSUMPTION_AMOUNT", "ALU_GRID_CONSUMPTION", "10000");
     when(emissionFactorRepository.findByCountryAndYear("Bosnia and Herzegovina", 2025))
         .thenReturn(List.of(ef("0.9")));
 
-    formula("ALU_PRECURSOR_EMBEDDED_EMISSIONS", "{QTY} * {EMBEDDED_EF}", "ALUMINIUM",
+    formula("ALU_PRECURSOR_EMBEDDED_EMISSIONS", FormulaUnitMigrationTest.KG_EMBEDDED, "ALUMINIUM",
         "ALU_PRODUCTS_PRECURSORS");
     answer("ALU_PRECURSOR_ENTRY", "ALU_PRODUCTS_PRECURSORS",
         "{\"kolicina\":\"100\",\"emisije_poznate\":\"YES\",\"ugradjene_emisije\":\"8.5\"}");
@@ -134,34 +150,36 @@ class AluminiumGoldenResultTest {
     CalculationResult result = service.computeAndStore(CALC_ID);
 
     assertEquals(2025, result.getReportYear());
-    assertSum(result, "FUEL_COMBUSTION_EMISSIONS", "1450");
+    // 1000 × 0.2 / 1000 + 500 × 2.5 / 1000 (was 1450 kg)
+    assertSum(result, "FUEL_COMBUSTION_EMISSIONS", "1.45");
+    // 1000 t × 0.90 × 44/12 (unchanged, already t CO2)
     assertSum(result, "ALU_ANODE_PREBAKED_WITH_CARBON", "3300");
     assertSum(result, "ALU_ANODE_PREBAKED_DEFAULT", "0");
-    assertSum(result, "ALU_GRID_ELECTRICITY_EMISSIONS", "9000");
-    assertSum(result, "ALU_PRECURSOR_EMBEDDED_EMISSIONS", "1374.5");
+    // 10 000 kWh × 0.9 kgCO2e/kWh / 1000 (was 9000 kg)
+    assertSum(result, "ALU_GRID_ELECTRICITY_EMISSIONS", "9");
+    // 100 kg × 8.5 / 1000 + 50 kg × 10.49 / 1000 (was 1374.5 kg)
+    assertSum(result, "ALU_PRECURSOR_EMBEDDED_EMISSIONS", "1.3745");
     assertEquals(6, result.getItems().size());
-    assertDecimal("15124.5", result.getTotalEmissions());
+    assertAllItemsTco2e(result);
+    // 1.45 + 3300 + 9 + 1.3745 (was 15124.5 mixed kg / t)
+    assertDecimal("3311.8245", result.getTotalEmissions());
   }
 
   @Test
   void answerSetB_flueGasPfcExternalDirectIndirect() {
-    formula("ALU_FLUE_GAS_SODA_ASH", "{QTY} * 1000 * 0.415", "ALUMINIUM",
-        "ALU_FLUE_GAS_TREATMENT", "QTY", "ALU_FLUE_GAS_QTY");
-    formula("ALU_FLUE_GAS_LIMESTONE", "{QTY} * 1000 * 0.44", "ALUMINIUM",
-        "ALU_FLUE_GAS_TREATMENT", "QTY", "ALU_FLUE_GAS_QTY");
+    // Since post-024 each flue gas formula has its own quantity question.
+    flueGasFormulas();
     answer("ALU_FLUE_GAS_TREATMENT", "ALU_FLUE_GAS_TREATMENT", "SODA_ASH");
-    answer("ALU_FLUE_GAS_QTY", "ALU_FLUE_GAS_TREATMENT", "2");
+    answer("ALU_FLUE_GAS_SODA_ASH_QTY", "ALU_FLUE_GAS_TREATMENT", "2");
     answer("ALU_FLUE_GAS_TREATMENT", "ALU_FLUE_GAS_TREATMENT", "LIMESTONE");
-    answer("ALU_FLUE_GAS_QTY", "ALU_FLUE_GAS_TREATMENT", "3");
+    answer("ALU_FLUE_GAS_LIMESTONE_QTY", "ALU_FLUE_GAS_TREATMENT", "3");
 
-    formula("ALU_DIRECT_INDIRECT_SUM", "{DIRECT} + {INDIRECT}", "ALUMINIUM",
-        "ALU_EMISSIONS_INPUT", "DIRECT", "ALU_TOTAL_DIRECT_EMISSIONS", "INDIRECT",
-        "ALU_TOTAL_INDIRECT_EMISSIONS");
+    // Since post-027 only direct emissions (indirect question removed): Guidance 05e pp. 8-9, p. 26.
+    formula("ALU_DIRECT_INDIRECT_SUM", "{DIRECT}", "ALUMINIUM",
+        "ALU_EMISSIONS_INPUT", "DIRECT", "ALU_TOTAL_DIRECT_EMISSIONS");
     answer("ALU_TOTAL_DIRECT_EMISSIONS", "ALU_EMISSIONS_INPUT", "1.5");
-    answer("ALU_TOTAL_INDIRECT_EMISSIONS", "ALU_EMISSIONS_INPUT", "0.3");
 
-    formula("ALU_PFC_ANODE_EFFECT_FREQUENCY",
-        "{FREQ} * {DURATION} * {SEF_CF4} * {QTY_ALU} * (11100 * {FC2F6} + 6630)", "ALUMINIUM",
+    formula("ALU_PFC_ANODE_EFFECT_FREQUENCY", FormulaUnitMigrationTest.PFC_METHOD_A, "ALUMINIUM",
         "ALU_PFC_METHOD_A", "FREQ", "ALU_AE_FREQUENCY", "DURATION", "ALU_AE_AVG_DURATION",
         "QTY_ALU", "ALU_PRIMARY_AL_QTY", "SEF_CF4", "ALU_CELL_TECHNOLOGY", "FC2F6",
         "ALU_CELL_TECHNOLOGY");
@@ -175,9 +193,10 @@ class AluminiumGoldenResultTest {
     freq.setFc2f6(new BigDecimal("0.121"));
     when(aeFreqRepository.findByTechnologyCode("CWPB")).thenReturn(Optional.of(freq));
 
-    formula("ALU_EXTERNAL_UNWROUGHT_EMBEDDED_EMISSIONS", "{QTY} * {EMBEDDED_EF}", "ALUMINIUM",
+    formula("ALU_EXTERNAL_UNWROUGHT_EMBEDDED_EMISSIONS", FormulaUnitMigrationTest.KG_EMBEDDED,
+        "ALUMINIUM",
         "ALU_EXTERNAL_UNWROUGHT");
-    formula("ALU_EXTERNAL_EMBEDDED_DEFAULT", "{QTY} * 10.49", "ALUMINIUM",
+    formula("ALU_EXTERNAL_EMBEDDED_DEFAULT", FormulaUnitMigrationTest.EXTERNAL_DEFAULT, "ALUMINIUM",
         "ALU_EXTERNAL_PURCHASED_QTY", "QTY", "ALU_EXTERNAL_PURCHASED_QTY");
     answer("ALU_EXTERNAL_EMBEDDED_DATA", "ALU_EXTERNAL_DATA", "NO");
     answer("ALU_EXTERNAL_PURCHASED_QTY", "ALU_EXTERNAL_PURCHASED_QTY", "999");
@@ -188,19 +207,25 @@ class AluminiumGoldenResultTest {
 
     CalculationResult result = service.computeAndStore(CALC_ID);
 
-    assertSum(result, "ALU_FLUE_GAS_SODA_ASH", "830");
-    assertSum(result, "ALU_FLUE_GAS_LIMESTONE", "1320");
-    assertSum(result, "ALU_DIRECT_INDIRECT_SUM", "1.8");
-    assertSum(result, "ALU_PFC_ANODE_EFFECT_FREQUENCY", "1140153.3");
-    assertSum(result, "ALU_EXTERNAL_UNWROUGHT_EMBEDDED_EMISSIONS", "164.9");
+    // 2 t × 0.415 and 3 t × 0.440 (IR 2025/2547 Annex II G Table 3, p. 63; was 830 / 1320 kg)
+    assertSum(result, "ALU_FLUE_GAS_SODA_ASH", "0.83");
+    assertSum(result, "ALU_FLUE_GAS_LIMESTONE", "1.32");
+    // user-entered direct t CO2e only (indirect not included for aluminium, post-027)
+    assertSum(result, "ALU_DIRECT_INDIRECT_SUM", "1.5");
+    // Eq. 21-26: AEM 1; CF4 0.143 t; C2F6 0.017303 t; 0.143 × 6630 + 0.017303 × 11100
+    assertSum(result, "ALU_PFC_ANODE_EFFECT_FREQUENCY", "1140.1533");
+    // 10 kg × 10.49 / 1000 + 20 kg × 3 / 1000 (was 164.9 kg)
+    assertSum(result, "ALU_EXTERNAL_UNWROUGHT_EMBEDDED_EMISSIONS", "0.1649");
     assertSum(result, "ALU_EXTERNAL_EMBEDDED_DEFAULT", "0");
     assertEquals(6, result.getItems().size());
-    assertDecimal("1142470.0", result.getTotalEmissions());
+    assertAllItemsTco2e(result);
+    // 0.83 + 1.32 + 1.5 + 1140.1533 + 0.1649 (was 1142470.0 mixed units, then 1144.2682 incl. indirect)
+    assertDecimal("1143.9682", result.getTotalEmissions());
   }
 
   @Test
   void answerSetC_ownPlantAndSoderbergDefault() {
-    formula("ALU_OWN_PLANT_ELECTRICITY_EMISSIONS", "{QTY} * {EF_VALUE}", "ALUMINIUM",
+    formula("ALU_OWN_PLANT_ELECTRICITY_EMISSIONS", FormulaUnitMigrationTest.EF_PER_UNIT, "ALUMINIUM",
         "ALU_OWN_PLANT_CONSUMPTION", "QTY", "ALU_OWN_PLANT_CONSUMPTION_AMOUNT", "EF_VALUE",
         "ALU_OWN_PLANT_FUEL_TYPE");
     answer("ALU_OWN_PLANT_FUEL_TYPE", "ALU_OWN_PLANT_CONSUMPTION", "NATURAL_GAS");
@@ -220,16 +245,20 @@ class AluminiumGoldenResultTest {
 
     CalculationResult result = service.computeAndStore(CALC_ID);
 
-    assertSum(result, "ALU_OWN_PLANT_ELECTRICITY_EMISSIONS", "180");
+    // 1000 kWh × 0.18 / 1000 + renewables 0 (was 180 kg)
+    assertSum(result, "ALU_OWN_PLANT_ELECTRICITY_EMISSIONS", "0.18");
+    // 100 t × 44/12 × 0.85 (unchanged)
     assertSum(result, "ALU_ANODE_SODERBERG_DEFAULT", "311.66666667");
     assertSum(result, "ALU_ANODE_SODERBERG_WITH_CARBON", "0");
     assertEquals(3, result.getItems().size());
-    assertDecimal("491.66666667", result.getTotalEmissions());
+    assertAllItemsTco2e(result);
+    // 0.18 + 311.66666667 (was 491.66666667)
+    assertDecimal("311.84666667", result.getTotalEmissions());
   }
 
   @Test
   void aluminiumCalculation_doesNotRunSteelFormulas() {
-    formula("FUEL_COMBUSTION_EMISSIONS", "{QTY} * {EF_VALUE}", null, "FUEL_INPUT");
+    formula("FUEL_COMBUSTION_EMISSIONS", FormulaUnitMigrationTest.EF_PER_UNIT, null, "FUEL_INPUT");
     answerWithEf("FUEL_QTY", "FUEL_INPUT", "1000", "0.2");
     formula("IS_TEST_ONLY", "{QTY} * 1000", "IRON_AND_STEEL", "IS_STEP", "QTY", "IS_QTY");
     answer("IS_QTY", "IS_STEP", "5");
@@ -237,7 +266,8 @@ class AluminiumGoldenResultTest {
     CalculationResult result = service.computeAndStore(CALC_ID);
 
     assertSum(result, "IS_TEST_ONLY", "0");
-    assertDecimal("200", result.getTotalEmissions());
+    // 1000 × 0.2 kgCO2e / 1000 (was 200 kg)
+    assertDecimal("0.2", result.getTotalEmissions());
     verify(formulaRepository, never()).findByFlowCodeAndIsActiveTrue("IRON_AND_STEEL");
   }
 
@@ -246,7 +276,7 @@ class AluminiumGoldenResultTest {
     answers.clear();
     answer("CBAM_PRODUCT_CATEGORY", "PRODUCT_INFO", "Iron and Steel");
     answer("CBAM_REPORTING_PERIOD_FROM", "PRODUCT_INFO", "2026-01-01");
-    formula("FUEL_COMBUSTION_EMISSIONS", "{QTY} * {EF_VALUE}", null, "FUEL_INPUT");
+    formula("FUEL_COMBUSTION_EMISSIONS", FormulaUnitMigrationTest.EF_PER_UNIT, null, "FUEL_INPUT");
     answerWithEf("FUEL_QTY", "FUEL_INPUT", "1000", "0.2");
     CalculationResultItem steelItem = new CalculationResultItem();
     steelItem.setFormulaCode("IS_RESULT_EMBEDDED_TOTAL");
@@ -264,7 +294,10 @@ class AluminiumGoldenResultTest {
     assertEquals("COMPUTED", result.getStatus());
     assertEquals(1, result.getItems().size());
     assertSum(result, "FUEL_COMBUSTION_EMISSIONS", "0");
+    // Steel total comes from SteelResultCalculator and is not touched by the unit change.
     assertDecimal("251.9", result.getTotalEmissions());
+    // unit label from docs/steel-api-contract.md §4.1
+    assertEquals("t CO2e", result.getItems().get(0).getUnit());
     assertEquals("[{\"code\":\"IS_W_DV_FALLBACK_OTHER\"}]", result.getWarningsJson());
     verify(formulaRepository, never()).findByIsActiveTrue();
   }
@@ -287,12 +320,288 @@ class AluminiumGoldenResultTest {
 
   @Test
   void aluminiumResultHasNoWarnings() {
-    formula("FUEL_COMBUSTION_EMISSIONS", "{QTY} * {EF_VALUE}", null, "FUEL_INPUT");
+    formula("FUEL_COMBUSTION_EMISSIONS", FormulaUnitMigrationTest.EF_PER_UNIT, null, "FUEL_INPUT");
     answerWithEf("FUEL_QTY", "FUEL_INPUT", "1000", "0.2");
     CalculationResult result = service.computeAndStore(CALC_ID);
     assertEquals(null, result.getWarningsJson());
     verify(steelResultCalculator, never()).compute(any());
     verify(steelResultCalculator, never()).compute(any(), any());
+  }
+
+  // ------------------------------------------------- flue gas: soda ash + limestone (post-024)
+  // Factors: IR (EU) 2025/2547 Annex II, Section G, Table 3, p. 63 (Na2CO3 0,415; CaCO3 0,440
+  // t CO2/t), Method A per point B.9.1.1 (p. 49). The sources contain no worked example for
+  // aluminium flue gas treatment, so the expected values are quantity [t] × factor = t CO2
+  // (since post-026; before: × 1000 = kg).
+
+  @Test
+  void flueGas_bothCarbonatesInSameProcess() {
+    flueGasFormulas();
+    answer("ALU_FLUE_GAS_TREATMENT", "ALU_FLUE_GAS_TREATMENT", "SODA_ASH_AND_LIMESTONE");
+    answer("ALU_FLUE_GAS_SODA_ASH_QTY", "ALU_FLUE_GAS_TREATMENT", "2");
+    answer("ALU_FLUE_GAS_LIMESTONE_QTY", "ALU_FLUE_GAS_TREATMENT", "3");
+
+    CalculationResult result = service.computeAndStore(CALC_ID);
+
+    assertSum(result, "ALU_FLUE_GAS_SODA_ASH", "0.83");
+    assertSum(result, "ALU_FLUE_GAS_LIMESTONE", "1.32");
+    assertEquals(2, result.getItems().size());
+    assertDecimal("2.15", result.getTotalEmissions());
+  }
+
+  @Test
+  void flueGas_nothingOnFirstRouteThenSodaAshOnSecond() {
+    flueGasFormulas();
+    answer("ALU_FLUE_GAS_TREATMENT", "ALU_FLUE_GAS_TREATMENT", "NOTHING");
+    answer("ALU_FLUE_GAS_TREATMENT", "ALU_FLUE_GAS_TREATMENT", "SODA_ASH");
+    answer("ALU_FLUE_GAS_SODA_ASH_QTY", "ALU_FLUE_GAS_TREATMENT", "2");
+
+    CalculationResult result = service.computeAndStore(CALC_ID);
+
+    assertSum(result, "ALU_FLUE_GAS_SODA_ASH", "0.83");
+    assertSum(result, "ALU_FLUE_GAS_LIMESTONE", "0");
+    assertEquals(1, result.getItems().size());
+  }
+
+  @Test
+  void flueGas_bothRoutesEachWithBothCarbonates() {
+    flueGasFormulas();
+    answer("ALU_FLUE_GAS_TREATMENT", "ALU_FLUE_GAS_TREATMENT", "SODA_ASH_AND_LIMESTONE");
+    answer("ALU_FLUE_GAS_SODA_ASH_QTY", "ALU_FLUE_GAS_TREATMENT", "2");
+    answer("ALU_FLUE_GAS_LIMESTONE_QTY", "ALU_FLUE_GAS_TREATMENT", "3");
+    answer("ALU_FLUE_GAS_TREATMENT", "ALU_FLUE_GAS_TREATMENT", "SODA_ASH");
+    answer("ALU_FLUE_GAS_SODA_ASH_QTY", "ALU_FLUE_GAS_TREATMENT", "1");
+
+    CalculationResult result = service.computeAndStore(CALC_ID);
+
+    assertSum(result, "ALU_FLUE_GAS_SODA_ASH", "1.245");
+    assertSum(result, "ALU_FLUE_GAS_LIMESTONE", "1.32");
+    assertEquals(3, result.getItems().size());
+  }
+
+  @Test
+  void flueGas_nothingSelectedGivesNoItems() {
+    flueGasFormulas();
+    answer("ALU_FLUE_GAS_TREATMENT", "ALU_FLUE_GAS_TREATMENT", "NOTHING");
+
+    CalculationResult result = service.computeAndStore(CALC_ID);
+
+    assertEquals(0, result.getItems().size());
+  }
+
+  /**
+   * Aluminium products route (post-025): flue gas treatment emissions are included
+   * (IR (EU) 2025/2547 Annex I point 3.18.2) and computed like the unwrought routes.
+   */
+  @Test
+  void flueGas_aluminiumProductsRoute() {
+    flueGasFormulas();
+    answer("ALU_DECLARATION_PRODUCT", "ALU_DECLARATION", "ALU_PRODUCTS");
+    answer("ALU_PRODUCTS_REMAINING_FUEL_ENTRY", "ALU_PRODUCTS_REMAINING_FUEL_INPUT", "3");
+    answer("ALU_FLUE_GAS_TREATMENT", "ALU_FLUE_GAS_TREATMENT", "SODA_ASH_AND_LIMESTONE");
+    answer("ALU_FLUE_GAS_SODA_ASH_QTY", "ALU_FLUE_GAS_TREATMENT", "0.5");
+    answer("ALU_FLUE_GAS_LIMESTONE_QTY", "ALU_FLUE_GAS_TREATMENT", "1.5");
+
+    CalculationResult result = service.computeAndStore(CALC_ID);
+
+    assertSum(result, "ALU_FLUE_GAS_SODA_ASH", "0.2075");
+    assertSum(result, "ALU_FLUE_GAS_LIMESTONE", "0.66");
+    assertEquals(2, result.getItems().size());
+    assertDecimal("0.8675", result.getTotalEmissions());
+  }
+
+  // ------------------------------------------------- unit normalisation (post-026, pre-037)
+
+  @Test
+  void unit_fuel1000kWhTimes0point20Is0point2Tonnes() throws Exception {
+    formula("FUEL_COMBUSTION_EMISSIONS", FormulaUnitMigrationTest.EF_PER_UNIT, null, "FUEL_INPUT");
+    answerWithEf("FUEL_QTY", "FUEL_INPUT", "1000", "0.20");
+
+    CalculationResult result = service.computeAndStore(CALC_ID);
+
+    assertEquals(1, result.getItems().size());
+    CalculationResultItem item = result.getItems().get(0);
+    assertDecimal("0.2", item.getResultValue());
+    assertEquals("t CO2e", item.getUnit());
+    assertDecimal("0.2", result.getTotalEmissions());
+    Map<?, ?> snap = objectMapper.readValue(item.getInputSnapshot(), Map.class);
+    assertEquals("1000 kWh", snap.get("QTY"));
+    assertEquals("0.2 kgCO2e/kWh", snap.get("EF_VALUE"));
+  }
+
+  @Test
+  void unit_grid10000kWhTimes0point9Is9Tonnes() throws Exception {
+    formula("ALU_GRID_ELECTRICITY_EMISSIONS", FormulaUnitMigrationTest.EF_PER_UNIT, "ALUMINIUM",
+        "ALU_GRID_CONSUMPTION", "QTY", "ALU_GRID_CONSUMPTION_AMOUNT");
+    answer("ALU_GRID_CONSUMPTION_AMOUNT", "ALU_GRID_CONSUMPTION", "10000");
+    when(emissionFactorRepository.findByCountryAndYear("Bosnia and Herzegovina", 2025))
+        .thenReturn(List.of(ef("0.9")));
+
+    CalculationResult result = service.computeAndStore(CALC_ID);
+
+    assertSum(result, "ALU_GRID_ELECTRICITY_EMISSIONS", "9");
+    assertEquals("t CO2e", result.getItems().get(0).getUnit());
+    assertDecimal("9", result.getTotalEmissions());
+    Map<?, ?> snap = objectMapper.readValue(result.getItems().get(0).getInputSnapshot(), Map.class);
+    assertEquals("10000 kWh", snap.get("QTY"));
+    // unit built from the factor's nominator / denominator (no longer hard-coded)
+    assertEquals("0.9 kgCO2e/kWh", snap.get("EF_VALUE"));
+  }
+
+  @Test
+  void unit_ppaWithUserFactor() {
+    formula("ALU_PPA_ELECTRICITY_EMISSIONS", FormulaUnitMigrationTest.PPA_WITH_EF, "ALUMINIUM",
+        "ALU_PPA_EMISSION_FACTOR_AND_CONSUMPTION", "QTY", "ALU_PPA_EF_CONSUMPTION", "EF",
+        "ALU_PPA_EF_VALUE");
+    answer("ALU_PPA_EF_VALUE", "ALU_PPA_EMISSION_FACTOR_AND_CONSUMPTION", "0.5");
+    answer("ALU_PPA_EF_CONSUMPTION", "ALU_PPA_EMISSION_FACTOR_AND_CONSUMPTION", "2000");
+
+    CalculationResult result = service.computeAndStore(CALC_ID);
+
+    // 2000 kWh × 0.5 kgCO2/kWh / 1000
+    assertSum(result, "ALU_PPA_ELECTRICITY_EMISSIONS", "1");
+    assertDecimal("1", result.getTotalEmissions());
+  }
+
+  @Test
+  void unit_efWithOtherNominatorFailsClearly() {
+    formula("FUEL_COMBUSTION_EMISSIONS", FormulaUnitMigrationTest.EF_PER_UNIT, null, "FUEL_INPUT");
+    CalculationAnswer a = answer("FUEL_QTY", "FUEL_INPUT", "1000");
+    a.setEmissionFactor(ef("10.012", "kWh", "L"));
+
+    EmissionFactorUnitException ex = assertThrows(EmissionFactorUnitException.class,
+        () -> service.computeAndStore(CALC_ID));
+    assertTrue(ex.getMessage().contains("expected 'kgCO2e'"), ex.getMessage());
+    verify(resultRepository, never()).save(any(CalculationResult.class));
+  }
+
+  @Test
+  void unit_flueGasSnapshotShowsTonnes() throws Exception {
+    flueGasFormulas();
+    answer("ALU_FLUE_GAS_TREATMENT", "ALU_FLUE_GAS_TREATMENT", "SODA_ASH_AND_LIMESTONE");
+    answer("ALU_FLUE_GAS_SODA_ASH_QTY", "ALU_FLUE_GAS_TREATMENT", "2");
+    answer("ALU_FLUE_GAS_LIMESTONE_QTY", "ALU_FLUE_GAS_TREATMENT", "3");
+
+    CalculationResult result = service.computeAndStore(CALC_ID);
+
+    for (CalculationResultItem item : result.getItems()) {
+      Map<?, ?> snap = objectMapper.readValue(item.getInputSnapshot(), Map.class);
+      String expected = "ALU_FLUE_GAS_SODA_ASH".equals(item.getFormulaCode()) ? "2 t" : "3 t";
+      assertEquals(expected, snap.get("QTY"));
+    }
+  }
+
+  /** IR 2025/2547 Annex II B.7.1 (Eq. 21-23), B.7.3 (Eq. 26); Table 2 CWPB 0,143 / 0,121. */
+  @Test
+  void unit_pfcMethodA() {
+    formula("ALU_PFC_ANODE_EFFECT_FREQUENCY", FormulaUnitMigrationTest.PFC_METHOD_A, "ALUMINIUM",
+        "ALU_PFC_METHOD_A", "FREQ", "ALU_AE_FREQUENCY", "DURATION", "ALU_AE_AVG_DURATION",
+        "QTY_ALU", "ALU_PRIMARY_AL_QTY", "SEF_CF4", "ALU_CELL_TECHNOLOGY", "FC2F6",
+        "ALU_CELL_TECHNOLOGY");
+    answer("ALU_AE_FREQUENCY", "ALU_PFC_METHOD_A", "0.5");
+    answer("ALU_AE_AVG_DURATION", "ALU_PFC_METHOD_A", "2");
+    answer("ALU_PRIMARY_AL_QTY", "ALU_PFC_METHOD_A", "1000");
+    answer("ALU_CELL_TECHNOLOGY", "ALU_PFC_METHOD_A", "CWPB");
+    AnodeEffectFrequency freq = new AnodeEffectFrequency();
+    freq.setTechnologyCode("CWPB");
+    freq.setSefCf4(new BigDecimal("0.143"));
+    freq.setFc2f6(new BigDecimal("0.121"));
+    when(aeFreqRepository.findByTechnologyCode("CWPB")).thenReturn(Optional.of(freq));
+
+    CalculationResult result = service.computeAndStore(CALC_ID);
+
+    // AEM = 0.5 × 2 = 1; CF4 = 1 × 0.143/1000 × 1000 = 0.143 t; C2F6 = 0.143 × 0.121 = 0.017303 t
+    // CO2e = 0.143 × 6630 + 0.017303 × 11100 = 948.09 + 192.0633
+    assertSum(result, "ALU_PFC_ANODE_EFFECT_FREQUENCY", "1140.1533");
+    assertEquals("t CO2e", result.getItems().get(0).getUnit());
+  }
+
+  /** IR 2025/2547 Annex II B.7.2 (Eq. 24-25), B.7.3 (Eq. 26); Table 3 CWPB 1,16 / 0,121. */
+  @Test
+  void unit_pfcMethodB() {
+    formula("ALU_PFC_ANODE_EFFECT_OVERVOLTAGE", FormulaUnitMigrationTest.PFC_METHOD_B, "ALUMINIUM",
+        "ALU_PFC_METHOD_B", "AEO", "ALU_AEO_VALUE", "CE", "ALU_CE_CURRENT_EFFICIENCY",
+        "QTY_ALU", "ALU_PRIMARY_AL_QTY_OVERVOLTAGE", "SEF_CF4", "ALU_CELL_TECHNOLOGY_OVERVOLTAGE",
+        "FC2F6", "ALU_CELL_TECHNOLOGY_OVERVOLTAGE");
+    answer("ALU_AEO_VALUE", "ALU_PFC_METHOD_B", "10");
+    answer("ALU_CE_CURRENT_EFFICIENCY", "ALU_PFC_METHOD_B", "95");
+    answer("ALU_PRIMARY_AL_QTY_OVERVOLTAGE", "ALU_PFC_METHOD_B", "1000");
+    answer("ALU_CELL_TECHNOLOGY_OVERVOLTAGE", "ALU_PFC_METHOD_B", "CWPB");
+    AnodeEffectOvervoltage ov = new AnodeEffectOvervoltage();
+    ov.setTechnologyCode("CWPB");
+    ov.setSefCf4(new BigDecimal("1.16"));
+    ov.setFc2f6(new BigDecimal("0.121"));
+    when(aeOvervoltageRepository.findByTechnologyCode("CWPB")).thenReturn(Optional.of(ov));
+
+    CalculationResult result = service.computeAndStore(CALC_ID);
+
+    // CF4 = 1.16 × (10 / 95) × 1000 × 0.001 = 0.12210526 t; C2F6 = CF4 × 0.121 = 0.01477474 t
+    // CO2e = CF4 × 6630 + C2F6 × 11100 = 973.55747368 t
+    BigDecimal pfc = result.getItems().get(0).getResultValue();
+    assertTrue(pfc.subtract(new BigDecimal("973.557473684")).abs()
+        .compareTo(new BigDecimal("0.000001")) < 0, pfc.toPlainString());
+    assertEquals("t CO2e", result.getItems().get(0).getUnit());
+  }
+
+  @Test
+  void unit_secondaryAndExternalEmbedded() {
+    formula("ALU_SECONDARY_EMBEDDED_WITH_VALUE", FormulaUnitMigrationTest.T_EMBEDDED, "ALUMINIUM",
+        "ALU_SECONDARY_EMBEDDED_EMISSIONS_VALUE", "QTY", "ALU_SECONDARY_UNWROUGHT_QTY",
+        "EMBEDDED_EF", "ALU_SECONDARY_EMBEDDED_EMISSIONS_VALUE");
+    answer("ALU_SECONDARY_UNWROUGHT_QTY", "ALU_SECONDARY_UNWROUGHT_QTY", "2");
+    answer("ALU_SECONDARY_EMBEDDED_EMISSIONS", "ALU_SECONDARY_EMBEDDED_EMISSIONS", "YES");
+    answer("ALU_SECONDARY_EMBEDDED_EMISSIONS_VALUE", "ALU_SECONDARY_EMBEDDED_EMISSIONS_VALUE", "5");
+    formula("ALU_EXTERNAL_EMBEDDED_WITH_VALUE", FormulaUnitMigrationTest.KG_EMBEDDED, "ALUMINIUM",
+        "ALU_EXTERNAL_PURCHASED_QTY", "QTY", "ALU_EXTERNAL_PURCHASED_QTY", "EMBEDDED_EF",
+        "ALU_EXTERNAL_EMBEDDED_VALUE");
+    answer("ALU_EXTERNAL_EMBEDDED_DATA", "ALU_EXTERNAL_DATA", "YES");
+    answer("ALU_EXTERNAL_EMBEDDED_VALUE", "ALU_EXTERNAL_PURCHASED_QTY", "3");
+    answer("ALU_EXTERNAL_PURCHASED_QTY", "ALU_EXTERNAL_PURCHASED_QTY", "1000");
+
+    CalculationResult result = service.computeAndStore(CALC_ID);
+
+    // 2 t × 5 kgCO2e/kg (= t/t) (was × 1000 = 10 000 kg)
+    assertSum(result, "ALU_SECONDARY_EMBEDDED_WITH_VALUE", "10");
+    // 1000 kg × 3 kgCO2e/kg / 1000 (was 3000 kg)
+    assertSum(result, "ALU_EXTERNAL_EMBEDDED_WITH_VALUE", "3");
+    assertAllItemsTco2e(result);
+    assertDecimal("13", result.getTotalEmissions());
+  }
+
+  @Test
+  void unit_itemOfUnknownFormulaIsNotAddedToTotal() {
+    formula("FUEL_COMBUSTION_EMISSIONS", FormulaUnitMigrationTest.EF_PER_UNIT, null, "FUEL_INPUT");
+    answerWithEf("FUEL_QTY", "FUEL_INPUT", "1000", "0.2");
+    formula("SOME_NEW_FORMULA", "{X} * 1000", "ALUMINIUM", "NEW_STEP", "X", "NEW_X");
+    answer("NEW_X", "NEW_STEP", "5");
+
+    CalculationResult result = service.computeAndStore(CALC_ID);
+
+    assertEquals(2, result.getItems().size());
+    assertSum(result, "SOME_NEW_FORMULA", "5000");
+    assertDecimal("0.2", result.getTotalEmissions());
+  }
+
+  @Test
+  void unit_responseCarriesUnitAndTotalEmissionsUnit() throws Exception {
+    formula("FUEL_COMBUSTION_EMISSIONS", FormulaUnitMigrationTest.EF_PER_UNIT, null, "FUEL_INPUT");
+    answerWithEf("FUEL_QTY", "FUEL_INPUT", "1000", "0.2");
+
+    CalculationResultResponse dto = CalculationResultResponse.from(service.computeAndStore(CALC_ID));
+
+    assertEquals("t CO2e", dto.getTotalEmissionsUnit());
+    assertEquals("t CO2e", dto.getItems().get(0).getUnit());
+    String json = new ObjectMapper().findAndRegisterModules().writeValueAsString(dto);
+    assertTrue(json.contains("\"totalEmissionsUnit\":\"t CO2e\""), json);
+    assertTrue(json.contains("\"unit\":\"t CO2e\""), json);
+  }
+
+  /** Mirrors post/content/010 formulas with the post-024 quantity questions and post-026 expressions. */
+  private void flueGasFormulas() {
+    formula("ALU_FLUE_GAS_SODA_ASH", FormulaUnitMigrationTest.FLUE_GAS_SODA_ASH, "ALUMINIUM",
+        "ALU_FLUE_GAS_TREATMENT", "QTY", "ALU_FLUE_GAS_SODA_ASH_QTY");
+    formula("ALU_FLUE_GAS_LIMESTONE", FormulaUnitMigrationTest.FLUE_GAS_LIMESTONE, "ALUMINIUM",
+        "ALU_FLUE_GAS_TREATMENT", "QTY", "ALU_FLUE_GAS_LIMESTONE_QTY");
   }
 
   // ---------------------------------------------------------------- helpers
@@ -323,12 +632,23 @@ class AluminiumGoldenResultTest {
     a.setEmissionFactor(ef(ef));
   }
 
+  /** Emission factor as seeded in post-006 / post-013: nominator kgCO2e, denominator kWh. */
   private EmissionFactor ef(String value) {
+    return ef(value, "kgCO2e", "kWh");
+  }
+
+  private EmissionFactor ef(String value, String nominator, String denominator) {
     EmissionFactorValue v = new EmissionFactorValue();
     v.setValue(new BigDecimal(value));
     v.setYear(2025);
     EmissionFactor ef = new EmissionFactor();
     ef.setEmissionFactorValue(v);
+    Nominator n = new Nominator();
+    n.setNominator(nominator);
+    ef.setNominator(n);
+    Denominator d = new Denominator();
+    d.setDenominator(denominator);
+    ef.setDenominator(d);
     return ef;
   }
 
@@ -360,6 +680,12 @@ class AluminiumGoldenResultTest {
         .map(CalculationResultItem::getResultValue)
         .reduce(BigDecimal.ZERO, BigDecimal::add);
     assertDecimal(expected, sum);
+  }
+
+  private static void assertAllItemsTco2e(CalculationResult result) {
+    for (CalculationResultItem item : result.getItems()) {
+      assertEquals("t CO2e", item.getUnit(), "unit of " + item.getFormulaCode());
+    }
   }
 
   private static void assertDecimal(String expected, BigDecimal actual) {

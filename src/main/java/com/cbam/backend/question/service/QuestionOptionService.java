@@ -10,6 +10,7 @@ import com.cbam.backend.question.repository.QuestionRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import web.dto.response.QuestionOptionDto;
 
 import java.util.List;
 
@@ -21,6 +22,27 @@ public class QuestionOptionService extends AbstractLoggingService {
 
     @Autowired
     private QuestionRepository questionRepository;
+
+    @Autowired
+    private QuestionTranslationService questionTranslationService;
+
+    /** {@link #getById(Long)} with the label in {@code lang} (fallback: Bosnian base text). */
+    @Transactional(readOnly = true)
+    public QuestionOptionDto getByIdLocalized(Long id, String lang) {
+        return questionTranslationService.localizeOption(getById(id), lang);
+    }
+
+    /** {@link #getByQuestionIdAndCode(Long, String)} with the label in {@code lang} (fallback: Bosnian base text). */
+    @Transactional(readOnly = true)
+    public QuestionOptionDto getByQuestionIdAndCodeLocalized(Long questionId, String code, String lang) {
+        return questionTranslationService.localizeOption(getByQuestionIdAndCode(questionId, code), lang);
+    }
+
+    /** {@link #getByQuestionId(Long)} with labels in {@code lang} (fallback: Bosnian base text). */
+    @Transactional(readOnly = true)
+    public java.util.List<QuestionOptionDto> getByQuestionIdLocalized(Long questionId, String lang) {
+        return questionTranslationService.localizeOptions(getByQuestionId(questionId), lang);
+    }
 
     @Transactional
     public QuestionOption create(QuestionOption option) {

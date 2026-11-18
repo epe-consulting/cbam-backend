@@ -45,6 +45,120 @@ public class CalculationResultService extends AbstractLoggingService {
             "BIOGAS", "Biogas"
     );
 
+    // ---------------------------------------------------------------
+    // UNITS (post-026 / pre-037). Contract with the frontend:
+    //   item.unit:  "t CO2e" emissions, "t CO2e/t" specific embedded emissions, "t" mass, "%" shares
+    //   result.totalEmissionsUnit: "t CO2e"
+    // 1 t = 1000 kg (SI); no regulatory value.
+    // ---------------------------------------------------------------
+    public static final String UNIT_T_CO2E = "t CO2e";
+
+    /** Nominator the emission_factors rows must have for the "/ 1000" in the post-026 expressions. */
+    static final String EF_NOMINATOR_KG_CO2E = "kgCO2e";
+
+    /**
+     * Aluminium / generic formulas whose result is t CO2e (expressions as updated by
+     * post/content/026; anodes / Söderberg / direct+indirect were already in t).
+     * A formula not listed here gets unit NULL and is NOT added to total_emissions.
+     */
+    private static final Set<String> T_CO2E_FORMULAS = Set.of(
+            "FUEL_COMBUSTION_EMISSIONS",
+            "ALU_SECONDARY_FUEL_COMBUSTION",
+            "ALU_SECONDARY_FUEL_RELATED_COMBUSTION",
+            "ALU_PRODUCTS_REMAINING_FUEL_COMBUSTION",
+            "ALU_ANODE_PREBAKED_WITH_CARBON",
+            "ALU_ANODE_PREBAKED_DEFAULT",
+            "ALU_ANODE_SODERBERG_WITH_CARBON",
+            "ALU_ANODE_SODERBERG_DEFAULT",
+            "ALU_PFC_ANODE_EFFECT_FREQUENCY",
+            "ALU_PFC_ANODE_EFFECT_OVERVOLTAGE",
+            "ALU_FLUE_GAS_SODA_ASH",
+            "ALU_FLUE_GAS_LIMESTONE",
+            "ALU_GRID_ELECTRICITY_EMISSIONS",
+            "ALU_OWN_PLANT_ELECTRICITY_EMISSIONS",
+            "ALU_PPA_ELECTRICITY_EMISSIONS",
+            "ALU_PPA_ELECTRICITY_EMISSIONS_NO_EF",
+            "ALU_SECONDARY_EMBEDDED_WITH_VALUE",
+            "ALU_SECONDARY_EMBEDDED_DEFAULT",
+            "ALU_EXTERNAL_EMBEDDED_WITH_VALUE",
+            "ALU_EXTERNAL_EMBEDDED_DEFAULT",
+            "ALU_EXTERNAL_UNWROUGHT_EMBEDDED_EMISSIONS",
+            "ALU_PRECURSOR_EMBEDDED_EMISSIONS",
+            "ALU_DIRECT_INDIRECT_SUM"
+    );
+
+    /**
+     * Units of the iron & steel result items, copied from docs/steel-api-contract.md §4.1
+     * ("Item codes" table). Steel calculation logic is not changed; only the label is set.
+     */
+    private static final Map<String, String> STEEL_OUTPUT_UNITS = Map.ofEntries(
+            Map.entry("IS_PROC_DIREM_STAR", "t CO2"),
+            Map.entry("IS_PROC_EMH_IMP", "t CO2"),
+            Map.entry("IS_PROC_EMH_EXP", "t CO2"),
+            Map.entry("IS_PROC_WG_IMP", "t CO2"),
+            Map.entry("IS_PROC_WG_EXP", "t CO2"),
+            Map.entry("IS_PROC_EMEL_PROD", "t CO2"),
+            Map.entry("IS_PROC_ATTR_DIR", "t CO2"),
+            Map.entry("IS_PROC_ATTR_INDIR", "t CO2"),
+            Map.entry("IS_PROC_AL", "t"),
+            Map.entry("IS_PROC_PREC_EE_DIR", "t CO2"),
+            Map.entry("IS_PROC_PREC_EE_INDIR", "t CO2"),
+            Map.entry("IS_PROC_SEE_DIR", "t CO2e/t"),
+            Map.entry("IS_PROC_SEE_INDIR", "t CO2e/t"),
+            Map.entry("IS_PROC_SEE_TOTAL", "t CO2e/t"),
+            Map.entry("IS_RESULT_SEE_DIR", "t CO2e/t"),
+            Map.entry("IS_RESULT_SEE_INDIR", "t CO2e/t"),
+            Map.entry("IS_RESULT_SEE_TOTAL", "t CO2e/t"),
+            Map.entry("IS_RESULT_EMBEDDED_DIR", UNIT_T_CO2E),
+            Map.entry("IS_RESULT_EMBEDDED_INDIR", UNIT_T_CO2E),
+            Map.entry("IS_RESULT_EMBEDDED_TOTAL", UNIT_T_CO2E),
+            Map.entry("IS_RESULT_DEFAULT_SHARE", "%")
+    );
+
+    /**
+     * Input units shown in input_snapshot, per question code, as asked in the question
+     * label / help text (seeds post-006, post-009, post-024, pre-030). Replaces the old
+     * "code contains _QTY -> kg" guess.
+     *
+     * <p>Units come only from this map, the question code and the emission factor - never from the
+     * (translatable) label or help text, so stored snapshot units do not depend on the language or on
+     * text edits (post/content/029, 030). The former "text in parentheses of the label/help text"
+     * fallback was removed: for the questions it reached it returned no unit or wrong text
+     * (e.g. "za AEO metodu dostupne su samo CWPB i SWPB").
+     */
+    private static final Map<String, String> QUESTION_INPUT_UNITS = Map.ofEntries(
+            // electricity (kWh)
+            Map.entry("ALU_GRID_CONSUMPTION_AMOUNT", "kWh"),
+            Map.entry("ALU_OWN_PLANT_CONSUMPTION_AMOUNT", "kWh"),
+            Map.entry("ALU_PPA_EF_CONSUMPTION", "kWh"),
+            Map.entry("ALU_PPA_CONSUMPTION_ONLY_AMOUNT", "kWh"),
+            Map.entry("ALU_PPA_EF_VALUE", "kgCO2/kWh"),
+            // mass in t
+            Map.entry("ALU_FLUE_GAS_SODA_ASH_QTY", "t"),
+            Map.entry("ALU_FLUE_GAS_LIMESTONE_QTY", "t"),
+            Map.entry("ALU_FLUE_GAS_QTY", "t"),
+            Map.entry("ALU_PRIMARY_AL_QTY", "t"),
+            Map.entry("ALU_PRIMARY_AL_QTY_OVERVOLTAGE", "t"),
+            Map.entry("ALU_SECONDARY_UNWROUGHT_QTY", "t"),
+            Map.entry("ALU_SODERBERG_PASTE_QTY", "t"),
+            Map.entry("ALU_ANODES_QTY", "t"),
+            // "t scrap per 1 t of unwrought product" (post-009 label)
+            Map.entry("ALU_SCRAP_TONNES", "t/t"),
+            // mass in kg
+            Map.entry("ALU_EXTERNAL_PURCHASED_QTY", "kg"),
+            // embedded emissions entered by the user
+            Map.entry("ALU_SECONDARY_EMBEDDED_EMISSIONS_VALUE", "kgCO2e/kg"),
+            Map.entry("ALU_EXTERNAL_EMBEDDED_VALUE", "kgCO2e/kg"),
+            Map.entry("ALU_PRECURSOR_ENTRY", "kgCO2e/kg"),
+            Map.entry("ALU_EXTERNAL_UNWROUGHT_ENTRY", "kgCO2e/kg"),
+            // user-entered totals
+            Map.entry("ALU_TOTAL_DIRECT_EMISSIONS", UNIT_T_CO2E),
+            // PFC inputs (IR 2025/2547 Annex II B.7.1 / B.7.2)
+            Map.entry("ALU_AEO_VALUE", "mV"),
+            Map.entry("ALU_AE_AVG_DURATION", "min"),
+            Map.entry("ALU_AE_FREQUENCY", "1/day")
+    );
+
     private static final Set<String> PER_ENTRY_FUEL_FORMULAS = Set.of(
             "FUEL_COMBUSTION_EMISSIONS",
             "ALU_SECONDARY_FUEL_COMBUSTION",
@@ -128,6 +242,9 @@ public class CalculationResultService extends AbstractLoggingService {
                     log.info("Formula {} produced {} result(s)", formula.getCode(), items.size());
                 }
                 allItems.addAll(items);
+            } catch (EmissionFactorUnitException e) {
+                // Wrong factor unit: abort instead of storing a result in the wrong unit.
+                throw e;
             } catch (Exception e) {
                 log.warn("Error processing formula code={}: {}", formula.getCode(), e.getMessage(), e);
             }
@@ -161,9 +278,17 @@ public class CalculationResultService extends AbstractLoggingService {
             return entryIdx < entryIds.size() ? entryIds.get(entryIdx) : Long.MAX_VALUE;
         }));
 
-        BigDecimal total = allItems.stream()
-                .map(CalculationResultItem::getResultValue)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        // Total = sum of the t CO2e items only (post-026). Items without a known unit are kept
+        // for display but never mixed into the total.
+        BigDecimal total = BigDecimal.ZERO;
+        for (CalculationResultItem item : allItems) {
+            if (UNIT_T_CO2E.equals(item.getUnit())) {
+                total = total.add(item.getResultValue());
+            } else {
+                log.warn("Result item formula={} has unit={} and is not added to total_emissions (calculationId={})",
+                        item.getFormulaCode(), item.getUnit(), calculationId);
+            }
+        }
 
         result.setTotalEmissions(total);
         result = resultRepository.save(result);
@@ -215,6 +340,12 @@ public class CalculationResultService extends AbstractLoggingService {
                 .anyMatch(w -> "IS_E_PERIOD".equals(w.get("code")));
         result.setStatus(outcome.reportYear() == null || periodError ? "ERROR" : "COMPUTED");
         List<CalculationResultItem> allItems = new ArrayList<>(outcome.items());
+        // Label only (docs/steel-api-contract.md §4.1); values and total are untouched.
+        for (CalculationResultItem item : allItems) {
+            if (item.getUnit() == null && item.getOutputCode() != null) {
+                item.setUnit(STEEL_OUTPUT_UNITS.get(item.getOutputCode()));
+            }
+        }
         String country = calculation.getCompany() != null ? calculation.getCompany().getCountry() : null;
         for (CalculationFormula formula : formulaRepository.findByFlowCodeAndIsActiveTrue(SteelSector.FLOW_CODE)) {
             try {
@@ -328,14 +459,16 @@ public class CalculationResultService extends AbstractLoggingService {
                 }
 
                 if (isCountryBasedFormula(formula.getCode()) && !variables.containsKey("EF_VALUE")) {
-                    BigDecimal efValue = resolveCountryBasedEF(country, reportYear);
+                    EmissionFactor countryEf = resolveCountryBasedEF(country, reportYear);
+                    BigDecimal efValue = efValueOf(countryEf);
                     if (efValue == null) {
                         log.debug("Formula {} skipped: country-based EF_VALUE could not be resolved (country={}, year={})",
                                 formula.getCode(), country, reportYear);
                         continue;
                     }
+                    requireKgCo2eNominator(countryEf, formula.getCode());
                     variables.put("EF_VALUE", efValue);
-                    variableUnits.put("EF_VALUE", "kgCO2e/kWh");
+                    putUnit(variableUnits, "EF_VALUE", buildEmissionFactorUnit(countryEf));
                 }
 
                 BigDecimal result = ExpressionEvaluator.evaluate(formula.getExpression(), variables);
@@ -383,8 +516,13 @@ public class CalculationResultService extends AbstractLoggingService {
 
         // -- Country-based EF (handled at processStandardFormula level after inputs loop) --
         if ("EF_VALUE".equals(varName) && isCountryBasedFormula(formula.getCode())) {
-            variableUnits.put("EF_VALUE", "kgCO2e/kWh");
-            return resolveCountryBasedEF(country, reportYear);
+            EmissionFactor countryEf = resolveCountryBasedEF(country, reportYear);
+            BigDecimal efValue = efValueOf(countryEf);
+            if (efValue != null) {
+                requireKgCo2eNominator(countryEf, formula.getCode());
+                putUnit(variableUnits, "EF_VALUE", buildEmissionFactorUnit(countryEf));
+            }
+            return efValue;
         }
 
         // -- Default: entry-indexed for questions on the formula's step,
@@ -420,11 +558,10 @@ public class CalculationResultService extends AbstractLoggingService {
      */
     private boolean shouldRunConditionalFormula(String formulaCode, List<CalculationAnswer> allAnswers) {
         switch (formulaCode) {
-            // Flue gas: allow if ANY visit selected the matching type
-            case "ALU_FLUE_GAS_SODA_ASH":
-                return hasAnyAnswerWithCode(allAnswers, "ALU_FLUE_GAS_TREATMENT", "SODA_ASH");
-            case "ALU_FLUE_GAS_LIMESTONE":
-                return hasAnyAnswerWithCode(allAnswers, "ALU_FLUE_GAS_TREATMENT", "LIMESTONE");
+            // Flue gas (ALU_FLUE_GAS_SODA_ASH / ALU_FLUE_GAS_LIMESTONE): no gate. Since post-024 each
+            // formula reads its own quantity question (ALU_FLUE_GAS_SODA_ASH_QTY / _LIMESTONE_QTY),
+            // which is answered only when that carbonate is ticked, so one result per quantity row.
+            // Both carbonates may be entered for the same process (IR 2025/2547 Annex II B.9.1.1).
 
             // Pre-baked anodes: allow if ANY visit matches
             case "ALU_ANODE_PREBAKED_WITH_CARBON":
@@ -460,15 +597,13 @@ public class CalculationResultService extends AbstractLoggingService {
 
     /**
      * Per-entry gate for multi-visit conditional formulas.
-     * Checks the entry-specific answer (e.g., was THIS visit's flue gas type SODA_ASH?).
+     * Checks the entry-specific answer (e.g., was THIS visit's carbon-percent answer YES?).
+     * Flue gas formulas are not listed: they are not paired by index with ALU_FLUE_GAS_TREATMENT
+     * (each has its own quantity question since post-024).
      */
     private boolean shouldRunForEntry(String formulaCode, List<CalculationAnswer> allAnswers,
             String passCode, int entryIdx) {
         switch (formulaCode) {
-            case "ALU_FLUE_GAS_SODA_ASH":
-                return checkEntryOptionCode(allAnswers, "ALU_FLUE_GAS_TREATMENT", passCode, entryIdx, "SODA_ASH");
-            case "ALU_FLUE_GAS_LIMESTONE":
-                return checkEntryOptionCode(allAnswers, "ALU_FLUE_GAS_TREATMENT", passCode, entryIdx, "LIMESTONE");
             case "ALU_ANODE_PREBAKED_WITH_CARBON":
                 return checkEntryOptionCode(allAnswers, "ALU_HAS_CARBON_PERCENT", passCode, entryIdx, "YES");
             case "ALU_ANODE_PREBAKED_DEFAULT":
@@ -545,6 +680,7 @@ public class CalculationResultService extends AbstractLoggingService {
                 log.debug("Per-entry fuel formula {}: no EF for answerId={}", formula.getCode(), answer.getId());
                 continue;
             }
+            requireKgCo2eNominator(answer.getEmissionFactor(), formula.getCode());
 
             Map<String, BigDecimal> variables = new LinkedHashMap<>();
             Map<String, String> variableUnits = new LinkedHashMap<>();
@@ -632,6 +768,7 @@ public class CalculationResultService extends AbstractLoggingService {
                         ? efOpt.get().getEmissionFactorValue().getValue()
                         : null;
                 if (efValue == null) continue;
+                requireKgCo2eNominator(efOpt.get(), formula.getCode());
 
                 Map<String, BigDecimal> variables = new LinkedHashMap<>();
                 Map<String, String> variableUnits = new LinkedHashMap<>();
@@ -669,6 +806,9 @@ public class CalculationResultService extends AbstractLoggingService {
 
         List<CalculationResultItem> items = new ArrayList<>();
         int entryIndex = 0;
+        // Existing default (kgCO2e/kg). NOT found in docs/cbam-sources: see OPEN_QUESTIONS.md
+        // "Aluminium / unsourced constants". Unit handling: expression (post-026) is
+        // {QTY} [kg] * {EMBEDDED_EF} [kgCO2e/kg] / 1000 = t CO2e.
         BigDecimal defaultEmbeddedEf = new BigDecimal("10.49");
 
         for (CalculationAnswer answer : entryAnswers) {
@@ -734,6 +874,9 @@ public class CalculationResultService extends AbstractLoggingService {
 
         List<CalculationResultItem> items = new ArrayList<>();
         int entryIndex = 0;
+        // Existing default (kgCO2e/kg), also used for EU-member rows. NOT found in
+        // docs/cbam-sources: see OPEN_QUESTIONS.md "Aluminium / unsourced constants" and
+        // "EU-member external unwrought". Expression (post-026): kg * kgCO2e/kg / 1000 = t CO2e.
         BigDecimal defaultEmbeddedEf = new BigDecimal("10.49");
 
         for (CalculationAnswer answer : entryAnswers) {
@@ -842,7 +985,7 @@ public class CalculationResultService extends AbstractLoggingService {
     // ---------------------------------------------------------------
     // COUNTRY-BASED EF (grid / PPA no-EF)
     // ---------------------------------------------------------------
-    private BigDecimal resolveCountryBasedEF(String country, int reportYear) {
+    private EmissionFactor resolveCountryBasedEF(String country, int reportYear) {
         if (country == null || country.isBlank()) {
             log.warn("No company country set — cannot resolve grid emission factor");
             return null;
@@ -860,10 +1003,33 @@ public class CalculationResultService extends AbstractLoggingService {
         }
 
         EmissionFactor ef = efs.get(0);
-        BigDecimal val = ef.getEmissionFactorValue() != null ? ef.getEmissionFactorValue().getValue() : null;
         log.debug("Country-based EF: country={} year={} value={}", country,
-                ef.getEmissionFactorValue() != null ? ef.getEmissionFactorValue().getYear() : "?", val);
-        return val;
+                ef.getEmissionFactorValue() != null ? ef.getEmissionFactorValue().getYear() : "?", efValueOf(ef));
+        return ef;
+    }
+
+    private static BigDecimal efValueOf(EmissionFactor ef) {
+        if (ef == null || ef.getEmissionFactorValue() == null) return null;
+        return ef.getEmissionFactorValue().getValue();
+    }
+
+    /**
+     * The post-026 expressions divide quantity × factor by 1000 because the factors in table
+     * emission_factors are kgCO2e per unit (seeds post-006 and post-013). Any other nominator
+     * would give a result in the wrong unit, so the computation is aborted.
+     */
+    static void requireKgCo2eNominator(EmissionFactor ef, String formulaCode) {
+        String nominator = ef != null && ef.getNominator() != null ? ef.getNominator().getNominator() : null;
+        if (!EF_NOMINATOR_KG_CO2E.equals(nominator)) {
+            throw new EmissionFactorUnitException("Formula " + formulaCode + ": emission factor id="
+                    + (ef != null ? ef.getId() : null) + " ('" + (ef != null ? ef.getEmissionFactorName() : null)
+                    + "') has nominator '" + nominator + "', expected '" + EF_NOMINATOR_KG_CO2E
+                    + "'. Result would not be in t CO2e; computation aborted.");
+        }
+    }
+
+    private static void putUnit(Map<String, String> variableUnits, String var, String unit) {
+        if (unit != null && !unit.isBlank()) variableUnits.put(var, unit);
     }
 
     // ---------------------------------------------------------------
@@ -990,6 +1156,7 @@ public class CalculationResultService extends AbstractLoggingService {
         item.setEntryIndex(entryIndex);
         item.setExpression(formula.getExpression());
         item.setResultValue(resultValue);
+        item.setUnit(T_CO2E_FORMULAS.contains(formula.getCode()) ? UNIT_T_CO2E : null);
 
         try {
             item.setInputSnapshot(objectMapper.writeValueAsString(buildDisplaySnapshot(variables, variableUnits)));
@@ -1031,19 +1198,7 @@ public class CalculationResultService extends AbstractLoggingService {
         String questionCode = answer.getQuestion().getCode();
 
         if (questionCode.endsWith("_PCT") || questionCode.contains("PERCENT") || "ALU_CE_CURRENT_EFFICIENCY".equals(questionCode)) return "%";
-        if ("ALU_AE_AVG_DURATION".equals(questionCode)) return "min";
-        if ("ALU_AE_FREQUENCY".equals(questionCode)) return "1/day";
-        if ("ALU_GRID_CONSUMPTION_AMOUNT".equals(questionCode) || "ALU_OWN_PLANT_CONSUMPTION".equals(questionCode) || "ALU_PPA_ELECTRICITY_CONSUMPTION".equals(questionCode)) return "kWh";
-        if (questionCode.contains("_QTY") || "ALU_SCRAP_TONNES".equals(questionCode)) return "kg";
-        if ("ALU_EXTERNAL_EMBEDDED_VALUE".equals(questionCode)
-                || "ALU_PRECURSOR_ENTRY".equals(questionCode)
-                || "ALU_EXTERNAL_UNWROUGHT_ENTRY".equals(questionCode)) {
-            return "kgCO2e/kg";
-        }
-
-        String fromLabel = extractUnitFromText(answer.getQuestion().getLabel());
-        if (fromLabel != null) return fromLabel;
-        return extractUnitFromText(answer.getQuestion().getHelpText());
+        return QUESTION_INPUT_UNITS.get(questionCode);
     }
 
     private String buildEmissionFactorUnit(EmissionFactor ef) {
@@ -1053,17 +1208,6 @@ public class CalculationResultService extends AbstractLoggingService {
         if (nominator != null && !nominator.isBlank() && denominator != null && !denominator.isBlank()) return nominator + "/" + denominator;
         if (nominator != null && !nominator.isBlank()) return nominator;
         if (denominator != null && !denominator.isBlank()) return denominator;
-        return null;
-    }
-
-    private String extractUnitFromText(String text) {
-        if (text == null || text.isBlank()) return null;
-        int open = text.indexOf('(');
-        int close = text.indexOf(')', open + 1);
-        if (open >= 0 && close > open + 1) {
-            String unit = text.substring(open + 1, close).trim();
-            return unit.isEmpty() ? null : unit;
-        }
         return null;
     }
 

@@ -18,12 +18,16 @@ public class CalculationResultResponse {
     private Long id;
     private Long calculationId;
     private BigDecimal totalEmissions;
+    /** Unit of totalEmissions; always "t CO2e". */
+    private String totalEmissionsUnit;
     private String status;
     private Integer reportYear;
     private OffsetDateTime computedAt;
     private List<CalculationResultItemResponse> items;
     /** Iron & steel warnings ({code, severity, message_bs, context}); empty list otherwise. */
     private Object warnings;
+
+    public static final String TOTAL_EMISSIONS_UNIT = "t CO2e";
 
     private static final com.fasterxml.jackson.databind.ObjectMapper MAPPER =
             new com.fasterxml.jackson.databind.ObjectMapper();
@@ -50,6 +54,7 @@ public class CalculationResultResponse {
                 entity.getId(),
                 entity.getCalculation() != null ? entity.getCalculation().getId() : null,
                 entity.getTotalEmissions(),
+                TOTAL_EMISSIONS_UNIT,
                 entity.getStatus(),
                 entity.getReportYear(),
                 entity.getComputedAt(),

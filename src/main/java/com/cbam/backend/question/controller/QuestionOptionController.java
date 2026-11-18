@@ -1,5 +1,6 @@
 package com.cbam.backend.question.controller;
 
+import com.cbam.backend.common.i18n.SupportedLanguages;
 import com.cbam.backend.question.persistence.entity.QuestionOption;
 import com.cbam.backend.question.service.QuestionOptionService;
 import jakarta.validation.Valid;
@@ -11,9 +12,11 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+import web.dto.response.QuestionOptionDto;
 
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 @RestController
@@ -46,9 +49,9 @@ public class QuestionOptionController {
 
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
-    public ResponseEntity<Map<String, Object>> getById(@PathVariable Long id) {
+    public ResponseEntity<Map<String, Object>> getById(@PathVariable Long id, Locale locale) {
         try {
-            QuestionOption option = questionOptionService.getById(id);
+            QuestionOptionDto option = questionOptionService.getByIdLocalized(id, SupportedLanguages.of(locale));
 
             Map<String, Object> response = new HashMap<>();
             response.put("success", true);
@@ -65,9 +68,9 @@ public class QuestionOptionController {
 
     @GetMapping("/by-question")
     @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
-    public ResponseEntity<Map<String, Object>> getByQuestionId(@RequestParam @NotNull Long questionId) {
+    public ResponseEntity<Map<String, Object>> getByQuestionId(@RequestParam @NotNull Long questionId, Locale locale) {
         try {
-            List<QuestionOption> list = questionOptionService.getByQuestionId(questionId);
+            List<QuestionOptionDto> list = questionOptionService.getByQuestionIdLocalized(questionId, SupportedLanguages.of(locale));
 
             Map<String, Object> response = new HashMap<>();
             response.put("success", true);
@@ -87,10 +90,12 @@ public class QuestionOptionController {
     @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
     public ResponseEntity<Map<String, Object>> getByQuestionIdAndCode(
             @RequestParam @NotNull Long questionId,
-            @RequestParam @NotBlank String code
+            @RequestParam @NotBlank String code,
+            Locale locale
     ) {
         try {
-            QuestionOption option = questionOptionService.getByQuestionIdAndCode(questionId, code);
+            QuestionOptionDto option = questionOptionService.getByQuestionIdAndCodeLocalized(
+                    questionId, code, SupportedLanguages.of(locale));
 
             Map<String, Object> response = new HashMap<>();
             response.put("success", true);

@@ -7,6 +7,7 @@ import com.cbam.backend.question.persistence.entity.StepRouteRule;
 import com.cbam.backend.common.exceptions.ConflictException;
 import com.cbam.backend.common.exceptions.NotFoundException;
 import com.cbam.backend.common.flow.SabirnaTackaFlow;
+import com.cbam.backend.common.i18n.SupportedLanguages;
 import com.cbam.backend.common.service.AbstractLoggingService;
 import com.cbam.backend.question.persistence.entity.Question;
 import com.cbam.backend.question.persistence.entity.QuestionOption;
@@ -16,6 +17,7 @@ import com.cbam.backend.question.repository.QuestionRepository;
 import com.cbam.backend.question.repository.QuestionWithOptionRow;
 import com.cbam.backend.question.repository.StepRouteRuleRepository;
 import web.dto.request.QuestionWithOptionsDto;
+import web.dto.response.QuestionDto;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -42,6 +44,9 @@ public class QuestionService extends AbstractLoggingService {
 
     @Autowired
     private QuestionOptionRepository questionOptionRepository;
+
+    @Autowired
+    private QuestionTranslationService questionTranslationService;
 
     @Transactional
     public Question create(Question question) {
@@ -148,6 +153,30 @@ public class QuestionService extends AbstractLoggingService {
         return list;
     }
 
+    /** {@link #getAll()} with texts in {@code lang} (fallback: Bosnian base text). */
+    @Transactional(readOnly = true)
+    public List<QuestionDto> getAllLocalized(String lang) {
+        return questionTranslationService.localizeQuestions(getAll(), lang);
+    }
+
+    /** {@link #getById(Long)} with texts in {@code lang} (fallback: Bosnian base text). */
+    @Transactional(readOnly = true)
+    public QuestionDto getByIdLocalized(Long id, String lang) {
+        return questionTranslationService.localizeQuestion(getById(id), lang);
+    }
+
+    /** {@link #getByCode(String)} with texts in {@code lang} (fallback: Bosnian base text). */
+    @Transactional(readOnly = true)
+    public QuestionDto getByCodeLocalized(String code, String lang) {
+        return questionTranslationService.localizeQuestion(getByCode(code), lang);
+    }
+
+    /** {@link #getByStepCode(String)} with texts in {@code lang} (fallback: Bosnian base text). */
+    @Transactional(readOnly = true)
+    public List<QuestionDto> getByStepCodeLocalized(String stepCode, String lang) {
+        return questionTranslationService.localizeQuestions(getByStepCode(stepCode), lang);
+    }
+
     public static class NextStepResult {
         public String fromStepCode;
         public String toStepCode;
@@ -156,6 +185,12 @@ public class QuestionService extends AbstractLoggingService {
 
     @Transactional(readOnly = true)
     public NextStepResult resolveNextStepWithQuestions(Long calculationId, String fromStepCode) {
+        return resolveNextStepWithQuestions(calculationId, fromStepCode, SupportedLanguages.DEFAULT);
+    }
+
+    /** Routing is language independent (option ids / codes / stored values); only the returned texts use {@code lang}. */
+    @Transactional(readOnly = true)
+    public NextStepResult resolveNextStepWithQuestions(Long calculationId, String fromStepCode, String lang) {
         logStart("QuestionService#resolveNextStepWithQuestions");
 
         if (calculationId == null) {
@@ -242,7 +277,7 @@ public class QuestionService extends AbstractLoggingService {
         // 4) fetch questions for next step (COMPLETE = no questions, wizard done)
         List<QuestionWithOptionsDto> nextStepQuestions = "COMPLETE".equalsIgnoreCase(toStepCode)
                 ? List.of()
-                : getQuestionsWithOptionsByStepCode(toStepCode);
+                : getQuestionsWithOptionsByStepCode(toStepCode, lang);
 
         NextStepResult result = new NextStepResult();
         result.fromStepCode = normalizedFromStep;
@@ -255,6 +290,12 @@ public class QuestionService extends AbstractLoggingService {
 
     @Transactional(readOnly = true)
     public List<QuestionWithOptionsDto> getQuestionsWithOptionsByStepCode(String stepCode) {
+        return getQuestionsWithOptionsByStepCode(stepCode, SupportedLanguages.DEFAULT);
+    }
+
+    /** Texts in {@code lang}; a missing translation falls back to the Bosnian base text. */
+    @Transactional(readOnly = true)
+    public List<QuestionWithOptionsDto> getQuestionsWithOptionsByStepCode(String stepCode, String lang) {
         logStart("QuestionService#getQuestionsWithOptionsByStepCode");
 
         if (stepCode == null || stepCode.isBlank()) {
@@ -263,9 +304,13 @@ public class QuestionService extends AbstractLoggingService {
         }
 
         String normalizedStepCode = stepCode.trim().toUpperCase();
-        log.debug("Fetching questions with options stepCode={}", normalizedStepCode);
+        String language = SupportedLanguages.match(lang);
+        if (language == null) {
+            language = SupportedLanguages.DEFAULT;
+        }
+        log.debug("Fetching questions with options stepCode={} lang={}", normalizedStepCode, language);
 
-        List<QuestionWithOptionRow> rows = questionRepository.findQuestionsWithOptionsByStepCode(normalizedStepCode);
+        List<QuestionWithOptionRow> rows = questionRepository.findQuestionsWithOptionsByStepCode(normalizedStepCode, language);
 
         Map<Long, QuestionWithOptionsDto> grouped = new LinkedHashMap<>();
         for (QuestionWithOptionRow r : rows) {

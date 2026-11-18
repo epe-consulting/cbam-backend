@@ -161,9 +161,11 @@ public class CalculationAnswerController {
      */
     @GetMapping("/detail/by-calculation")
     @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
-    public ResponseEntity<Map<String, Object>> getDetailByCalculationId(@RequestParam @NotNull Long calculationId) {
+    public ResponseEntity<Map<String, Object>> getDetailByCalculationId(@RequestParam @NotNull Long calculationId,
+                                                                        java.util.Locale locale) {
         try {
-            List<Map<String, Object>> details = calculationAnswerService.getDetailsByCalculationId(calculationId);
+            List<Map<String, Object>> details = calculationAnswerService.getDetailsByCalculationId(
+                    calculationId, com.cbam.backend.common.i18n.SupportedLanguages.of(locale));
             Map<String, Object> response = new HashMap<>();
             response.put("success", true);
             response.put("count", details.size());

@@ -27,7 +27,7 @@ public enum SabirnaTackaFlow {
     // ── Products flow: after remaining-fuel step go to additional questions ──
 
     /**
-     * Products path after remaining fuel entry.
+     * Products path after remaining fuel entry (and, since post-025, the flue gas step).
      *   ALU_DECLARATION_PRODUCT       = ALU_PRODUCTS
      *   ALU_PRODUCTS_REMAINING_FUEL_ENTRY = * (has answer)
      *   ALU_SCRAP_TONNES              = ! (additional section not completed yet)
@@ -36,7 +36,7 @@ public enum SabirnaTackaFlow {
     ALU_PRODUCTS_AFTER_REMAINING_FUEL(
             "ALU_PRODUCTS_AFTER_REMAINING_FUEL",
             "ALU_UNWROUGHT_ADDITIONAL",
-            List.of("ALU_DECLARATION", "ALU_PRODUCTS_REMAINING_FUEL_INPUT", "SABIRNA_TACKA"),
+            List.of("ALU_DECLARATION", "ALU_PRODUCTS_REMAINING_FUEL_INPUT", "ALU_FLUE_GAS_TREATMENT", "SABIRNA_TACKA"),
             Map.of(
                     "ALU_DECLARATION_PRODUCT", "ALU_PRODUCTS",
                     "ALU_PRODUCTS_REMAINING_FUEL_ENTRY", "*",
