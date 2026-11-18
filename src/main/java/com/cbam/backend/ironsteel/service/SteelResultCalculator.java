@@ -109,7 +109,10 @@ public class SteelResultCalculator {
       Map.entry("IS_E_PERIOD",
           "Izvještajni period mora biti unutar jedne kalendarske godine od 2026. nadalje; "
               + "godina uvoza mora biti ≥ 2026."),
-      Map.entry("IS_E_CN_FORMAT", "CN kod mora imati 8 cifara."),
+      Map.entry("IS_E_CN_FORMAT", "CN kod mora imati 4 do 8 cifara."),
+      Map.entry("IS_E_CN_TOO_SHORT",
+          "CN kod nije dovoljno precizan: zadane vrijednosti (Prilog I Uredbe 2025/2621) se "
+              + "razlikuju po podbrojevima. Unesite tačniji kod."),
       Map.entry("IS_E_CN_EXCLUDED", "CN kod je izuzet iz CBAM-a (Prilog I Uredbe 2023/956)."),
       Map.entry("IS_E_CN_NOT_CBAM_STEEL", "CN kod nije CBAM roba sektora željezo i čelik."),
       Map.entry("IS_E_QTY", "Količina mora biti veća od 0."),
@@ -1041,6 +1044,13 @@ public class SteelResultCalculator {
     /** Spec §6.4 incl. direct/indirect split of §6.2 step 5. Emits errors/warnings. */
     DefaultResolution lookupDefault(String country, String digits, int year, boolean annexFour,
         Map<String, Object> context, SteelCategory category) {
+      String sector = digits.startsWith(SteelCnService.HYDROGEN_DIGITS) ? "HYDROGEN"
+          : SteelCnService.SECTOR;
+      if (defaultValues.isTooShort(digits, sector)) {
+        // 2025/2621 Annex I has different values below this code: a more precise code is needed.
+        error("IS_E_CN_TOO_SHORT", context);
+        return null;
+      }
       Optional<DefaultValueResult> r = annexFour
           ? defaultValues.getUnknownOriginPrecursorDefault(digits, year)
           : defaultValues.getDefault(digits, country, year);

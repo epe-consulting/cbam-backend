@@ -433,7 +433,9 @@ class SteelAcceptanceTest {
         SteelFixtures.cnService().mappingRows()).errorCode());
     assertEquals("IS_E_CN_NOT_CBAM_STEEL", SteelCnService.validate("7312 10", false,
         SteelFixtures.cnService().mappingRows()).errorCode());
-    assertEquals("IS_E_CN_FORMAT", SteelCnService.validate("7208", true,
+    // Since 2026-11-18: 4–8 digits allowed; fewer than 4 is still a format error.
+    assertTrue(SteelCnService.validate("7208", true, SteelFixtures.cnService().mappingRows()).ok());
+    assertEquals("IS_E_CN_FORMAT", SteelCnService.validate("720", true,
         SteelFixtures.cnService().mappingRows()).errorCode());
     assertTrue(hasCode(defaultPath("2026", "7204 10 00", "1", "Serbia"), "IS_E_CN_EXCLUDED"));
 
@@ -487,5 +489,46 @@ class SteelAcceptanceTest {
     assertTrue(hasCode(defaultPath("2026", "7208 51 20", "10", "Switzerland"),
         "IS_W_ORIGIN_EXEMPT"));
     // (h) aluminium regression: see AluminiumGoldenResultTest
+  }
+
+  // ------------------------------------------------- short CN codes (user decision 2026-11-18)
+
+  @Test
+  void shortCodesAcceptedWhenOneDefaultValue() {
+    String bih = "Bosnia and Herzegovina";
+    // 7208: one Annex I row for the whole heading -> same result as an 8-digit code of it.
+    SteelResultCalculator.Outcome h = defaultPath("2026", "7208", "100", bih);
+    noErrors(h);
+    close("251.9", h.totalEmissions(), "0.0000001");
+    // 7217: rows 7217 10 … 7217 90 all carry the same values -> 4 digits are enough.
+    SteelResultCalculator.Outcome w4 = defaultPath("2026", "7217", "10", bih);
+    noErrors(w4);
+    close(defaultPath("2026", "7217 10 10", "10", bih).totalEmissions().toPlainString(),
+        w4.totalEmissions(), "1e-9");
+    // 7318 15: six digits pick one row -> same as 7318 15 58 (t4).
+    close("30.91", defaultPath("2026", "7318 15", "10", bih).totalEmissions(), "1e-9");
+  }
+
+  @Test
+  void shortCodeRejectedWhenDefaultValuesDiffer() {
+    // 7318: 15 rows below the heading with different values (2025/2621 Annex I).
+    SteelResultCalculator.Outcome o = defaultPath("2026", "7318", "10", "Bosnia and Herzegovina");
+    assertTrue(hasCode(o, "IS_E_CN_TOO_SHORT"));
+    assertFalse(hasCode(o, "IS_E_DV_NOT_FOUND"));
+    var dv = SteelFixtures.defaultValueService();
+    assertTrue(dv.isTooShort("7318", SteelCnService.SECTOR));
+    assertFalse(dv.isTooShort("7318 15", SteelCnService.SECTOR));
+    assertFalse(dv.isTooShort("7208", SteelCnService.SECTOR));
+    assertFalse(dv.isTooShort("7208 51 20", SteelCnService.SECTOR));
+    // the lookup itself never falls back to 'Other countries' to hide an imprecise code
+    assertTrue(dv.getDefault("7318", "Bosnia and Herzegovina", 2026).isEmpty());
+  }
+
+  @Test
+  void subCodesListedBelowHeading() {
+    var subs = SteelFixtures.defaultValueService().subCodes("7318", SteelCnService.SECTOR);
+    assertTrue(subs.stream().anyMatch(s -> s.cnDigits().equals("731815")));
+    assertTrue(subs.stream().allMatch(s -> s.cnDigits().startsWith("7318") && s.cnDigits().length() > 4));
+    assertTrue(SteelFixtures.defaultValueService().subCodes("7208", SteelCnService.SECTOR).isEmpty());
   }
 }

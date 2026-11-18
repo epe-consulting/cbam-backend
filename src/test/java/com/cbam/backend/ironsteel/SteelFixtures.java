@@ -123,6 +123,8 @@ public final class SteelFixtures {
     CbamDefaultValueRepository repo = mock(CbamDefaultValueRepository.class);
     when(repo.findByCountryIgnoreCase(anyString())).thenAnswer(inv -> defaultRows().stream()
         .filter(r -> r.getCountry().equalsIgnoreCase(inv.getArgument(0))).toList());
+    when(repo.findBySector(anyString())).thenAnswer(inv -> defaultRows().stream()
+        .filter(r -> r.getSector().equals(inv.getArgument(0))).toList());
     return new CbamDefaultValueService(repo, aliasRepository());
   }
 

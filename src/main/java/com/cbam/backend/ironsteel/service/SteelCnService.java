@@ -93,19 +93,23 @@ public class SteelCnService {
   /**
    * Validates a CN code against the steel scope.
    *
+   * <p>Since 2026-11-18 (user decision) declared goods and process outputs may use 4 to 8 digits,
+   * like the headings of CBAM-R Annex I (p.46–48); whether a short code is precise enough for a
+   * default value is checked separately ({@code CbamDefaultValueService#isTooShort}).
+   *
    * @param cn code with or without spaces
-   * @param requireEightDigits true for declared goods and process outputs
+   * @param declared true for declared goods and process outputs (kept for callers; same format)
    */
   @Transactional(readOnly = true)
-  public CnValidation validate(String cn, boolean requireEightDigits) {
-    return validate(cn, requireEightDigits, mappingRows());
+  public CnValidation validate(String cn, boolean declared) {
+    return validate(cn, declared, mappingRows());
   }
 
   /** Same as {@link #validate(String, boolean)} with preloaded mapping rows. */
-  public static CnValidation validate(String cn, boolean requireEightDigits,
+  public static CnValidation validate(String cn, boolean declared,
       List<MappingRow> rows) {
     String d = digits(cn);
-    boolean formatOk = requireEightDigits ? d.matches("\\d{8}") : d.matches("\\d{4,8}");
+    boolean formatOk = d.matches("\\d{4,8}");
     if (!formatOk) {
       return new CnValidation("IS_E_CN_FORMAT", d, null);
     }
