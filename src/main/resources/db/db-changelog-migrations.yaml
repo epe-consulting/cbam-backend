@@ -594,6 +594,186 @@ databaseChangeLog:
             splitStatements: true
             stripComments: false
 
+  - changeSet:
+      id: post-024-alu-flue-gas-both-carbonates
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/024-alu-flue-gas-both-carbonates.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: post-025-alu-products-flue-gas
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/025-alu-products-flue-gas.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: pre-037-calculation-result-item-unit
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/pre/037-calculation-result-item-unit.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: post-026-alu-unit-normalisation
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/026-alu-unit-normalisation.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: post-027-alu-remove-indirect-emissions-input
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/027-alu-remove-indirect-emissions-input.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: post-028-alu-ce-percent-help-text
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/028-alu-ce-percent-help-text.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: pre-038-question-translation-tables
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/pre/038-question-translation-tables.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: post-029-question-texts-bs-standard
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/029-question-texts-bs-standard.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: post-030-question-translations-en
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/030-question-translations-en.sql
+            relativeToChangelogFile: false
+            splitStatements: true
+            stripComments: false
+
+  - changeSet:
+      id: post-031-question-translations-en-guard
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/031-question-translations-en-guard.sql
+            relativeToChangelogFile: false
+            splitStatements: false
+            stripComments: false
+
+  - changeSet:
+      id: pre-039-name-translation-tables
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/pre/039-name-translation-tables.sql
+            relativeToChangelogFile: false
+            splitStatements: false
+            stripComments: false
+
+  - changeSet:
+      id: post-032-question-text-fixes
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/032-question-text-fixes.sql
+            relativeToChangelogFile: false
+            splitStatements: false
+            stripComments: false
+
+  - changeSet:
+      id: post-033-cn-code-translations-bs
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/033-cn-code-translations-bs.sql
+            relativeToChangelogFile: false
+            splitStatements: false
+            stripComments: false
+
+  - changeSet:
+      id: post-034-category-and-factor-translations-bs
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/034-category-and-factor-translations-bs.sql
+            relativeToChangelogFile: false
+            splitStatements: false
+            stripComments: false
+
+  - changeSet:
+      id: post-035-emission-factor-name-translations-bs
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/035-emission-factor-name-translations-bs.sql
+            relativeToChangelogFile: false
+            splitStatements: false
+            stripComments: false
+
+  - changeSet:
+      id: post-036-name-translations-bs-guard
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/036-name-translations-bs-guard.sql
+            relativeToChangelogFile: false
+            splitStatements: false
+            stripComments: false
+
+  - changeSet:
+      id: post-037-cn-ferroalloy-spelling-bs
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/037-cn-ferroalloy-spelling-bs.sql
+            relativeToChangelogFile: false
+            splitStatements: false
+            stripComments: false
+
+  - changeSet:
+      id: post-038-cn-7601-unwrought-aluminium
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/038-cn-7601-unwrought-aluminium.sql
+            relativeToChangelogFile: false
+            splitStatements: false
+            stripComments: false
+
 #  - changeSet:
 #      id: post-009-question-data-3
 #      author: cbam

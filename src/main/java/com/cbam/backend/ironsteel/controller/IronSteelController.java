@@ -1,5 +1,7 @@
 package com.cbam.backend.ironsteel.controller;
 
+import com.cbam.backend.common.i18n.NameTranslationService;
+import com.cbam.backend.common.i18n.SupportedLanguages;
 import com.cbam.backend.defaultvalue.service.CbamDefaultValueService;
 import com.cbam.backend.defaultvalue.service.DefaultValueResult;
 import com.cbam.backend.ironsteel.service.SteelCnService;
@@ -11,6 +13,7 @@ import com.cbam.backend.standardfactor.repository.CbamStandardFactorRepository;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import org.springframework.http.ResponseEntity;
@@ -31,23 +34,37 @@ public class IronSteelController {
   private final CbamDefaultValueService defaultValueService;
   private final SteelCountryService countryService;
   private final CbamStandardFactorRepository factorRepository;
+  private final NameTranslationService names;
+
+  /**
+   * Bosnian name of the hydrogen precursor row, which is not a cn_codes row (SteelCnService).
+   * Same word as the product category HYDROGEN (post/content/034).
+   */
+  private static final Map<String, String> HYDROGEN_NAME = Map.of("bs", "Vodik");
 
   /** Creates the controller. */
   public IronSteelController(SteelCnService cnService, CbamDefaultValueService defaultValueService,
-      SteelCountryService countryService, CbamStandardFactorRepository factorRepository) {
+      SteelCountryService countryService, CbamStandardFactorRepository factorRepository,
+      NameTranslationService names) {
     this.cnService = cnService;
     this.defaultValueService = defaultValueService;
     this.countryService = countryService;
     this.factorRepository = factorRepository;
+    this.names = names;
   }
 
   /** CN mapping rows (spec §2.1). */
   @GetMapping("/cn-mapping")
   @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
-  public ResponseEntity<Map<String, Object>> cnMapping() {
+  public ResponseEntity<Map<String, Object>> cnMapping(Locale locale) {
+    // description in the request language (cn_code_translation, pre/039); other fields unchanged
+    String lang = SupportedLanguages.of(locale);
+    Map<String, String> descriptions = names.cnCodeDescriptionsByCode(lang);
     List<Map<String, Object>> rows = new ArrayList<>();
     for (MappingRow r : cnService.mappingRows()) {
-      rows.add(mappingJson(r));
+      Map<String, Object> m = mappingJson(r);
+      localizeDescription(m, r.cnCode(), lang, descriptions);
+      rows.add(m);
     }
     Map<String, Object> body = ok();
     body.put("count", rows.size());
@@ -59,13 +76,15 @@ public class IronSteelController {
   @GetMapping("/cn-validate")
   @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
   public ResponseEntity<Map<String, Object>> cnValidate(@RequestParam("cn") String cn,
-      @RequestParam(name = "allowShort", defaultValue = "false") boolean allowShort) {
+      @RequestParam(name = "allowShort", defaultValue = "false") boolean allowShort, Locale locale) {
     CnValidation v = cnService.validate(cn, !allowShort);
     if (!v.ok()) {
       return ResponseEntity.ok(fail(v.errorCode(), "CN " + cn + ": " + v.errorCode()));
     }
     Map<String, Object> body = ok();
     body.putAll(mappingJson(v.row()));
+    localizeDescription(body, v.row().cnCode(), SupportedLanguages.of(locale),
+        names.cnCodeDescriptionsByCode(SupportedLanguages.of(locale)));
     body.remove("cnCode");
     body.put("cnDigits", v.cnDigits());
     body.put("matchedCnCode", v.row().cnCode());
@@ -128,17 +147,20 @@ public class IronSteelController {
   @GetMapping("/standard-factors")
   @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
   public ResponseEntity<Map<String, Object>> standardFactors(
-      @RequestParam(name = "category", required = false) String category) {
+      @RequestParam(name = "category", required = false) String category, Locale locale) {
     List<CbamStandardFactor> list = category == null || category.isBlank()
         ? factorRepository.findAllByOrderByCodeAsc()
         : factorRepository.findByCategoryOrderByCodeAsc(category.trim().toUpperCase());
+    // description in the request language (cbam_standard_factor_translation, pre/039)
+    Map<Long, String> descriptions = names.standardFactorDescriptions(
+        NameTranslationService.ids(list, CbamStandardFactor::getId), SupportedLanguages.of(locale));
     List<Map<String, Object>> rows = new ArrayList<>();
     for (CbamStandardFactor f : list) {
       Map<String, Object> m = new LinkedHashMap<>();
       m.put("code", f.getCode());
       m.put("wizardCode", f.getWizardCode());
       m.put("category", f.getCategory());
-      m.put("description", f.getDescription());
+      m.put("description", NameTranslationService.pick(descriptions, f.getId(), f.getDescription()));
       m.put("emissionFactor", f.getEmissionFactor());
       m.put("unit", f.getUnit());
       m.put("ncv", f.getNcv());
@@ -179,6 +201,18 @@ public class IronSteelController {
     body.put("countries", countryService.exemptCountries());
     body.put("territories", SteelCountryService.EXEMPT_TERRITORIES);
     return ResponseEntity.ok(body);
+  }
+
+  /** Replaces "description" with the translation for the CN code, if there is one. */
+  private static void localizeDescription(Map<String, Object> m, String cnCode, String lang,
+      Map<String, String> descriptions) {
+    String translated = descriptions.get(cnCode);
+    if (translated == null && "2804 10 00".equals(cnCode)) {
+      translated = HYDROGEN_NAME.get(lang);
+    }
+    if (translated != null && !translated.isBlank()) {
+      m.put("description", translated);
+    }
   }
 
   private static Map<String, Object> mappingJson(MappingRow r) {

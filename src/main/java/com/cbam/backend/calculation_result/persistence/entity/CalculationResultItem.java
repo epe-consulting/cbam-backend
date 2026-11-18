@@ -52,6 +52,14 @@ public class CalculationResultItem {
     @Column(name = "result_value", nullable = false, precision = 20, scale = 8)
     private BigDecimal resultValue;
 
+    /**
+     * Unit of {@link #resultValue}: "t CO2e" (emissions), "t CO2e/t" (specific embedded
+     * emissions), "t" (mass), "%" (shares); steel items also "t CO2" (docs/steel-api-contract.md
+     * §4.1). NULL for rows computed before pre-037 / post-026 (mixed units).
+     */
+    @Column(name = "unit", length = 32)
+    private String unit;
+
     @Column(name = "computed_at", nullable = false)
     private OffsetDateTime computedAt;
 

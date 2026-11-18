@@ -21,6 +21,8 @@ public class CalculationResultItemResponse {
     private String expression;
     private String inputSnapshot;
     private BigDecimal resultValue;
+    /** Unit of resultValue, e.g. "t CO2e", "t CO2e/t", "t", "%" (null for legacy rows). */
+    private String unit;
     private OffsetDateTime computedAt;
 
     public static CalculationResultItemResponse from(CalculationResultItem entity) {
@@ -34,6 +36,7 @@ public class CalculationResultItemResponse {
                 entity.getExpression(),
                 entity.getInputSnapshot(),
                 entity.getResultValue(),
+                entity.getUnit(),
                 entity.getComputedAt()
         );
     }

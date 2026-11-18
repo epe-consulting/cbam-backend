@@ -7,6 +7,8 @@ import com.cbam.backend.emissions.persistence.entity.EmissionFactor;
 import com.cbam.backend.emissions.repository.EmissionFactorRepository;
 import com.cbam.backend.question.persistence.entity.QuestionOption;
 import com.cbam.backend.question.repository.QuestionOptionRepository;
+import com.cbam.backend.question.service.QuestionTranslationService;
+import com.cbam.backend.common.i18n.SupportedLanguages;
 import com.cbam.backend.common.service.AbstractLoggingService;
 import web.dto.response.ProductInfoSummaryResponse;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,6 +30,9 @@ public class CalculationAnswerService extends AbstractLoggingService {
 
     @Autowired
     private QuestionOptionRepository questionOptionRepository;
+
+    @Autowired
+    private QuestionTranslationService questionTranslationService;
 
     /**
      * Creates or updates the answer for the (calculation, question) pair.
@@ -182,10 +187,28 @@ public class CalculationAnswerService extends AbstractLoggingService {
      */
     @Transactional(readOnly = true)
     public List<Map<String, Object>> getDetailsByCalculationId(Long calculationId) {
+        return getDetailsByCalculationId(calculationId, SupportedLanguages.DEFAULT);
+    }
+
+    /**
+     * Same as {@link #getDetailsByCalculationId(Long)}; questionLabel and the option label in answerValue
+     * are in {@code lang} (fallback: Bosnian base text). Codes and stored values are unchanged.
+     */
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> getDetailsByCalculationId(Long calculationId, String lang) {
         logStart("CalculationAnswerService#getDetailsByCalculationId");
 
         List<CalculationAnswer> list = calculationAnswerRepository.findByCalculation_IdOrderByIdAsc(calculationId);
         List<Map<String, Object>> details = new java.util.ArrayList<>();
+
+        String language = SupportedLanguages.match(lang);
+        if (language == null) {
+            language = SupportedLanguages.DEFAULT;
+        }
+        Map<Long, QuestionTranslationService.QuestionText> questionTexts = questionTranslationService.findQuestionTexts(
+                list.stream().filter(a -> a.getQuestion() != null).map(a -> a.getQuestion().getId()).toList(), language);
+        Map<Long, String> optionLabels = questionTranslationService.findOptionLabels(
+                list.stream().filter(a -> a.getSelectedOption() != null).map(a -> a.getSelectedOption().getId()).toList(), language);
 
         for (CalculationAnswer a : list) {
             Map<String, Object> row = new java.util.LinkedHashMap<>();
@@ -193,7 +216,9 @@ public class CalculationAnswerService extends AbstractLoggingService {
 
             if (a.getQuestion() != null) {
                 row.put("questionCode", a.getQuestion().getCode());
-                row.put("questionLabel", a.getQuestion().getLabel());
+                QuestionTranslationService.QuestionText text = questionTexts.get(a.getQuestion().getId());
+                row.put("questionLabel", QuestionTranslationService.firstNonBlank(
+                        text != null ? text.label() : null, a.getQuestion().getLabel()));
             } else {
                 row.put("questionCode", null);
                 row.put("questionLabel", null);
@@ -201,7 +226,8 @@ public class CalculationAnswerService extends AbstractLoggingService {
 
             if (a.getSelectedOption() != null) {
                 row.put("answerType", "OPTION");
-                row.put("answerValue", a.getSelectedOption().getLabel());
+                row.put("answerValue", QuestionTranslationService.firstNonBlank(
+                        optionLabels.get(a.getSelectedOption().getId()), a.getSelectedOption().getLabel()));
                 row.put("answerCode", a.getSelectedOption().getCode());
             } else {
                 row.put("answerType", "VALUE");

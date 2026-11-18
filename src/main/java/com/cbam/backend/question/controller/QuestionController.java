@@ -1,5 +1,6 @@
 package com.cbam.backend.question.controller;
 
+import com.cbam.backend.common.i18n.SupportedLanguages;
 import com.cbam.backend.question.persistence.entity.Question;
 import com.cbam.backend.question.service.QuestionService;
 import jakarta.validation.Valid;
@@ -12,9 +13,11 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import web.dto.request.QuestionWithOptionsDto;
+import web.dto.response.QuestionDto;
 
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 @RestController
@@ -47,9 +50,9 @@ public class QuestionController {
 
     @GetMapping("/all")
     @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
-    public ResponseEntity<Map<String, Object>> getAll() {
+    public ResponseEntity<Map<String, Object>> getAll(Locale locale) {
         try {
-            List<Question> list = questionService.getAll();
+            List<QuestionDto> list = questionService.getAllLocalized(SupportedLanguages.of(locale));
 
             Map<String, Object> response = new HashMap<>();
             response.put("success", true);
@@ -67,9 +70,9 @@ public class QuestionController {
 
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
-    public ResponseEntity<Map<String, Object>> getById(@PathVariable Long id) {
+    public ResponseEntity<Map<String, Object>> getById(@PathVariable Long id, Locale locale) {
         try {
-            Question q = questionService.getById(id);
+            QuestionDto q = questionService.getByIdLocalized(id, SupportedLanguages.of(locale));
 
             Map<String, Object> response = new HashMap<>();
             response.put("success", true);
@@ -86,9 +89,9 @@ public class QuestionController {
 
     @GetMapping("/by-code")
     @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
-    public ResponseEntity<Map<String, Object>> getByCode(@RequestParam @NotBlank String code) {
+    public ResponseEntity<Map<String, Object>> getByCode(@RequestParam @NotBlank String code, Locale locale) {
         try {
-            Question q = questionService.getByCode(code);
+            QuestionDto q = questionService.getByCodeLocalized(code, SupportedLanguages.of(locale));
 
             Map<String, Object> response = new HashMap<>();
             response.put("success", true);
@@ -105,9 +108,9 @@ public class QuestionController {
 
     @GetMapping("/by-step")
     @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
-    public ResponseEntity<Map<String, Object>> getByStep(@RequestParam @NotBlank String stepCode) {
+    public ResponseEntity<Map<String, Object>> getByStep(@RequestParam @NotBlank String stepCode, Locale locale) {
         try {
-            List<Question> list = questionService.getByStepCode(stepCode);
+            List<QuestionDto> list = questionService.getByStepCodeLocalized(stepCode, SupportedLanguages.of(locale));
 
             Map<String, Object> response = new HashMap<>();
             response.put("success", true);
@@ -125,8 +128,8 @@ public class QuestionController {
 
     @GetMapping("/with-options")
     @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
-    public ResponseEntity<Map<String, Object>> getByStepWithOptions(@RequestParam @NotBlank String stepCode) {
-        List<QuestionWithOptionsDto> list = questionService.getQuestionsWithOptionsByStepCode(stepCode);
+    public ResponseEntity<Map<String, Object>> getByStepWithOptions(@RequestParam @NotBlank String stepCode, Locale locale) {
+        List<QuestionWithOptionsDto> list = questionService.getQuestionsWithOptionsByStepCode(stepCode, SupportedLanguages.of(locale));
 
         Map<String, Object> response = new HashMap<>();
         response.put("success", true);
@@ -140,9 +143,11 @@ public class QuestionController {
     @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
     public ResponseEntity<Map<String, Object>> getNextStep(
             @RequestParam @NotNull Long calculationId,
-            @RequestParam @NotBlank String fromStepCode
+            @RequestParam @NotBlank String fromStepCode,
+            Locale locale
     ) {
-        QuestionService.NextStepResult next = questionService.resolveNextStepWithQuestions(calculationId, fromStepCode);
+        QuestionService.NextStepResult next = questionService.resolveNextStepWithQuestions(
+                calculationId, fromStepCode, SupportedLanguages.of(locale));
 
         Map<String, Object> response = new HashMap<>();
         response.put("success", true);
