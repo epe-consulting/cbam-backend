@@ -774,6 +774,46 @@ databaseChangeLog:
             splitStatements: false
             stripComments: false
 
+  - changeSet:
+      id: post-039-cn-codes-cement
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/039-cn-codes-cement.sql
+            relativeToChangelogFile: false
+            splitStatements: false
+            stripComments: false
+
+  - changeSet:
+      id: post-040-seed-cement-default-values
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/040-seed-cement-default-values.sql
+            relativeToChangelogFile: false
+            splitStatements: false
+            stripComments: false
+
+  - changeSet:
+      id: post-041-seed-ce-wizard
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/041-seed-ce-wizard.sql
+            relativeToChangelogFile: false
+            splitStatements: false
+            stripComments: false
+
+  - changeSet:
+      id: post-042-ce-question-translations-en
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/042-ce-question-translations-en.sql
+            relativeToChangelogFile: false
+            splitStatements: false
+            stripComments: false
+
 #  - changeSet:
 #      id: post-009-question-data-3
 #      author: cbam

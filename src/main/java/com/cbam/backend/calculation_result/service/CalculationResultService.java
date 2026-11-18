@@ -14,6 +14,8 @@ import com.cbam.backend.calculation_formula.repository.CalculationFormulaReposit
 import com.cbam.backend.calculation_result.persistence.entity.CalculationResult;
 import com.cbam.backend.calculation_result.persistence.entity.CalculationResultItem;
 import com.cbam.backend.calculation_result.repository.CalculationResultRepository;
+import com.cbam.backend.cement.CementSector;
+import com.cbam.backend.cement.service.CementResultCalculator;
 import com.cbam.backend.common.service.AbstractLoggingService;
 import com.cbam.backend.emissions.persistence.entity.EmissionFactor;
 import com.cbam.backend.emissions.repository.EmissionFactorRepository;
@@ -196,6 +198,9 @@ public class CalculationResultService extends AbstractLoggingService {
     @Autowired
     private InstallationRepository installationRepository;
 
+    @Autowired
+    private CementResultCalculator cementResultCalculator;
+
     /**
      * Computes all applicable formulas for the given calculation and stores results.
      * Deletes any previous result before recomputing.
@@ -219,11 +224,18 @@ public class CalculationResultService extends AbstractLoggingService {
         if (steel) {
             return computeSteel(calculation, allAnswers, calculationId);
         }
+        // Cement (docs/cement-implementation-spec.md §3.1): computed by CementResultCalculator,
+        // never by the aluminium formula loop below; no calculation_formula rows are run.
+        if (cementResultCalculator != null && CementSector.isCementCalculation(allAnswers)) {
+            return computeCement(calculation, allAnswers, calculationId);
+        }
         // Aluminium (and any non-steel) calculation: unchanged behaviour (all active formulas,
-        // DEFAULT_REPORT_YEAR), except that IRON_AND_STEEL-flow formulas are never run.
+        // DEFAULT_REPORT_YEAR), except that IRON_AND_STEEL-flow (and, defensively, CEMENT-flow;
+        // none seeded) formulas are never run.
         int reportYear = DEFAULT_REPORT_YEAR;
         List<CalculationFormula> formulas = formulaRepository.findByIsActiveTrue().stream()
                         .filter(f -> !SteelSector.FLOW_CODE.equals(f.getFlowCode()))
+                        .filter(f -> !CementSector.FLOW_CODE.equals(f.getFlowCode()))
                         .collect(Collectors.toList());
 
         log.info("Loaded {} active formulas and {} answers for calculationId={}", formulas.size(), allAnswers.size(), calculationId);
@@ -315,14 +327,18 @@ public class CalculationResultService extends AbstractLoggingService {
      * and the steel calculator warns IS_W_INSTALLATION_MISSING.
      */
     private String resolveSettingsInstallationCountry(Calculation calculation, List<CalculationAnswer> allAnswers) {
-        Optional<Long> ref = SteelResultCalculator.installationRef(allAnswers);
+        return resolveInstallationCountry(calculation, SteelResultCalculator.installationRef(allAnswers));
+    }
+
+    /** Country of a Settings installation id; null if missing or not owned by the company. */
+    private String resolveInstallationCountry(Calculation calculation, Optional<Long> ref) {
         if (ref.isEmpty() || installationRepository == null) {
             return null;
         }
         Optional<Installation> inst = installationRepository.findById(ref.get());
         Long companyId = calculation.getCompany() != null ? calculation.getCompany().getId() : null;
         if (inst.isEmpty() || companyId == null || !companyId.equals(inst.get().getCompanyId())) {
-            log.warn("Steel calculationId={} references installation id={} that is missing or not owned by companyId={}",
+            log.warn("CalculationId={} references installation id={} that is missing or not owned by companyId={}",
                     calculation.getId(), ref.get(), companyId);
             return null;
         }
@@ -367,6 +383,40 @@ public class CalculationResultService extends AbstractLoggingService {
         result.getItems().addAll(allItems);
         result = resultRepository.save(result);
         log.info("Computed steel result: {} items, {} warnings, total={} for calculationId={}",
+                allItems.size(), outcome.warnings().size(), outcome.totalEmissions(), calculationId);
+        logEnd("CalculationResultService#computeAndStore");
+        return result;
+    }
+
+    /**
+     * Cement: result computed by {@link CementResultCalculator} (cement spec §3). total_emissions =
+     * sum of CE_RESULT_EMBEDDED_TOTAL; report_year = Y_rep (actual) or Y_imp (default); item units
+     * are set by the calculator.
+     */
+    private CalculationResult computeCement(Calculation calculation, List<CalculationAnswer> allAnswers,
+            Long calculationId) {
+        CementResultCalculator.Outcome outcome = cementResultCalculator.compute(allAnswers,
+                resolveInstallationCountry(calculation, CementResultCalculator.installationRef(allAnswers)));
+        CalculationResult result = new CalculationResult();
+        result.setCalculation(calculation);
+        result.setReportYear(outcome.reportYear() != null ? outcome.reportYear() : 0);
+        boolean periodError = outcome.warnings().stream()
+                .anyMatch(w -> "CE_E_PERIOD".equals(w.get("code")));
+        result.setStatus(outcome.reportYear() == null || periodError ? "ERROR" : "COMPUTED");
+        result.setTotalEmissions(outcome.totalEmissions());
+        try {
+            result.setWarningsJson(objectMapper.writeValueAsString(outcome.warnings()));
+        } catch (Exception e) {
+            result.setWarningsJson("[]");
+        }
+        result = resultRepository.save(result);
+        List<CalculationResultItem> allItems = new ArrayList<>(outcome.items());
+        for (CalculationResultItem item : allItems) {
+            item.setResult(result);
+        }
+        result.getItems().addAll(allItems);
+        result = resultRepository.save(result);
+        log.info("Computed cement result: {} items, {} warnings, total={} for calculationId={}",
                 allItems.size(), outcome.warnings().size(), outcome.totalEmissions(), calculationId);
         logEnd("CalculationResultService#computeAndStore");
         return result;
