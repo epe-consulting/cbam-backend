@@ -25,6 +25,8 @@ class CbamLocaleResolverTest {
     assertEquals("bs", resolve(null, "bs-BA"));
     assertEquals("en", resolve(null, "de-DE,de;q=0.9,en;q=0.8"));
     assertEquals("bs", resolve(null, "en;q=0.5,bs;q=0.9"));
+    assertEquals("tr", resolve(null, "tr-TR,tr;q=0.9"));
+    assertEquals("tr", resolve(null, "tr"));
   }
 
   @Test

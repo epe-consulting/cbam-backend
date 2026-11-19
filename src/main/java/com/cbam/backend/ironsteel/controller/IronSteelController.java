@@ -40,7 +40,7 @@ public class IronSteelController {
    * Bosnian name of the hydrogen precursor row, which is not a cn_codes row (SteelCnService).
    * Same word as the product category HYDROGEN (post/content/034).
    */
-  private static final Map<String, String> HYDROGEN_NAME = Map.of("bs", "Vodik");
+  private static final Map<String, String> HYDROGEN_NAME = Map.of("bs", "Vodik", "tr", "Hidrojen");
 
   /** Creates the controller. */
   public IronSteelController(SteelCnService cnService, CbamDefaultValueService defaultValueService,

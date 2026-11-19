@@ -16,7 +16,7 @@ public final class SupportedLanguages {
     public static final String DEFAULT = "bs";
 
     /** Add a code here once its translation rows exist. */
-    public static final List<String> SUPPORTED = List.of("bs", "en");
+    public static final List<String> SUPPORTED = List.of("bs", "en", "tr");
 
     private SupportedLanguages() {
     }
