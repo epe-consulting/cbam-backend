@@ -13,4 +13,7 @@ public interface CbamDefaultValueRepository extends JpaRepository<CbamDefaultVal
 
   /** All rows of one country table (case-insensitive country name). */
   List<CbamDefaultValue> findByCountryIgnoreCase(String country);
+
+  /** All rows of one sector (all country tables incl. Annex IV). */
+  List<CbamDefaultValue> findBySector(String sector);
 }

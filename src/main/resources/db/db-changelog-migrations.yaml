@@ -814,6 +814,26 @@ databaseChangeLog:
             splitStatements: false
             stripComments: false
 
+  - changeSet:
+      id: post-043-alu-both-and-emissions-input-to-sabirna
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/043-alu-both-and-emissions-input-to-sabirna.sql
+            relativeToChangelogFile: false
+            splitStatements: false
+            stripComments: false
+
+  - changeSet:
+      id: post-044-translations-tr
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/044-translations-tr.sql
+            relativeToChangelogFile: false
+            splitStatements: false
+            stripComments: false
+
 #  - changeSet:
 #      id: post-009-question-data-3
 #      author: cbam

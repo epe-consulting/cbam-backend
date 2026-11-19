@@ -40,7 +40,7 @@ public class IronSteelController {
    * Bosnian name of the hydrogen precursor row, which is not a cn_codes row (SteelCnService).
    * Same word as the product category HYDROGEN (post/content/034).
    */
-  private static final Map<String, String> HYDROGEN_NAME = Map.of("bs", "Vodik");
+  private static final Map<String, String> HYDROGEN_NAME = Map.of("bs", "Vodik", "tr", "Hidrojen");
 
   /** Creates the controller. */
   public IronSteelController(SteelCnService cnService, CbamDefaultValueService defaultValueService,
@@ -64,6 +64,21 @@ public class IronSteelController {
     for (MappingRow r : cnService.mappingRows()) {
       Map<String, Object> m = mappingJson(r);
       localizeDescription(m, r.cnCode(), lang, descriptions);
+      String sector = sectorOf(r.cnDigits());
+      m.put("dvSpecific", !defaultValueService.isTooShort(r.cnDigits(), sector));
+      // Rows below the heading as printed in 2025/2621 Annex I (English, as in the regulation).
+      List<Map<String, Object>> subs = new ArrayList<>();
+      if (!r.precursorOnly()) {
+        for (CbamDefaultValueService.SubCode s : defaultValueService.subCodes(r.cnDigits(), sector)) {
+          Map<String, Object> sm = new LinkedHashMap<>();
+          sm.put("cnCode", s.cnCode());
+          sm.put("cnDigits", s.cnDigits());
+          sm.put("description", s.description());
+          sm.put("dvSpecific", !defaultValueService.isTooShort(s.cnDigits(), sector));
+          subs.add(sm);
+        }
+      }
+      m.put("subCodes", subs);
       rows.add(m);
     }
     Map<String, Object> body = ok();
@@ -81,7 +96,14 @@ public class IronSteelController {
     if (!v.ok()) {
       return ResponseEntity.ok(fail(v.errorCode(), "CN " + cn + ": " + v.errorCode()));
     }
+    boolean dvSpecific = !defaultValueService.isTooShort(v.cnDigits(), sectorOf(v.cnDigits()));
+    if (!allowShort && !dvSpecific) {
+      // Declared goods / process outputs: the code must pick one 2025/2621 Annex I value.
+      return ResponseEntity.ok(fail("IS_E_CN_TOO_SHORT", "CN " + cn
+          + ": default values differ below this code, a more precise code is needed"));
+    }
     Map<String, Object> body = ok();
+    body.put("dvSpecific", dvSpecific);
     body.putAll(mappingJson(v.row()));
     localizeDescription(body, v.row().cnCode(), SupportedLanguages.of(locale),
         names.cnCodeDescriptionsByCode(SupportedLanguages.of(locale)));
@@ -213,6 +235,11 @@ public class IronSteelController {
     if (translated != null && !translated.isBlank()) {
       m.put("description", translated);
     }
+  }
+
+  /** cbam_default_value.sector of a steel-mapping code (hydrogen precursor has its own rows). */
+  private static String sectorOf(String digits) {
+    return digits.startsWith(SteelCnService.HYDROGEN_DIGITS) ? "HYDROGEN" : SteelCnService.SECTOR;
   }
 
   private static Map<String, Object> mappingJson(MappingRow r) {

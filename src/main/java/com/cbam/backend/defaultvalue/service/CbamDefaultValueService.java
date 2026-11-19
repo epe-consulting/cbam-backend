@@ -4,10 +4,17 @@ import com.cbam.backend.defaultvalue.persistence.entity.CbamDefaultValue;
 import com.cbam.backend.defaultvalue.repository.CbamDefaultValueRepository;
 import com.cbam.backend.defaultvalue.repository.CountryAliasRepository;
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -40,6 +47,8 @@ public class CbamDefaultValueService {
 
   private final CbamDefaultValueRepository repository;
   private final CountryAliasRepository aliasRepository;
+  private final Map<String, Map<String, List<CbamDefaultValue>>> sectorCache =
+      new ConcurrentHashMap<>();
 
   /** Creates the service on top of the default value and country alias repositories. */
   public CbamDefaultValueService(CbamDefaultValueRepository repository,
@@ -79,13 +88,18 @@ public class CbamDefaultValueService {
     String digits = normalizeCn(cnCode);
     String canonical = canonicalCountry(country);
     if (canonical != null && !OTHER_COUNTRIES.equalsIgnoreCase(canonical)) {
-      Optional<DefaultValueResult> own = lookup(digits, cnCode, country, canonical, year, false);
-      if (own.isPresent()) {
-        return own;
+      Lookup own = lookup(digits, cnCode, country, canonical, year, false);
+      if (own.ambiguous()) {
+        // The country table has different values below this code: the fallback table must not be
+        // used to hide that (the good is in the country table, just not identified precisely).
+        return Optional.empty();
+      }
+      if (own.result().isPresent()) {
+        return own.result();
       }
     }
     return lookup(digits, cnCode, country, OTHER_COUNTRIES, year, canonical == null
-        || !OTHER_COUNTRIES.equalsIgnoreCase(canonical));
+        || !OTHER_COUNTRIES.equalsIgnoreCase(canonical)).result();
   }
 
   /**
@@ -95,7 +109,54 @@ public class CbamDefaultValueService {
   @Transactional(readOnly = true)
   public Optional<DefaultValueResult> getUnknownOriginPrecursorDefault(String cnCode, int year) {
     requireDefinitive(year);
-    return lookup(normalizeCn(cnCode), cnCode, null, UNKNOWN_COUNTRY, year, false);
+    return lookup(normalizeCn(cnCode), cnCode, null, UNKNOWN_COUNTRY, year, false).result();
+  }
+
+  /**
+   * True when {@code cnCode} is too short to pick one default value: in at least one country
+   * table of {@code sector} (Annex I and Annex IV) the rows below the code carry different values
+   * (any year column, or direct / indirect / total). Annex I lists rows at 4, 6 and 8 digit level;
+   * a shorter code is enough only where all of them agree (e.g. 7208: one row; 7318: 15 rows with
+   * six different values, Other countries and territories).
+   */
+  @Transactional(readOnly = true)
+  public boolean isTooShort(String cnCode, String sector) {
+    String digits = normalizeCn(cnCode);
+    for (List<CbamDefaultValue> table : rowsByCountry(sector).values()) {
+      if (ambiguousBelow(table, digits)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Distinct rows below {@code cnCode} in the tables of {@code sector} (codes longer than the
+   * prefix), ordered by code; description as printed in 2025/2621 Annex I.
+   */
+  @Transactional(readOnly = true)
+  public List<SubCode> subCodes(String cnCode, String sector) {
+    String digits = normalizeCn(cnCode);
+    Map<String, SubCode> byDigits = new TreeMap<>();
+    for (List<CbamDefaultValue> table : rowsByCountry(sector).values()) {
+      for (CbamDefaultValue r : table) {
+        String d = r.getCnCodeDigits();
+        if (d != null && d.length() > digits.length() && d.startsWith(digits)) {
+          byDigits.putIfAbsent(d, new SubCode(r.getCnCode(), d, r.getDescription()));
+        }
+      }
+    }
+    return new ArrayList<>(byDigits.values());
+  }
+
+  /**
+   * One CN row below a heading.
+   *
+   * @param cnCode code as printed in 2025/2621 Annex I
+   * @param cnDigits digits only
+   * @param description description as printed
+   */
+  public record SubCode(String cnCode, String cnDigits, String description) {
   }
 
   /**
@@ -126,24 +187,93 @@ public class CbamDefaultValueService {
     return digits;
   }
 
-  private Optional<DefaultValueResult> lookup(String digits, String requestedCn,
+  /** Outcome of one table lookup: a result, nothing, or a code too short for this table. */
+  private record Lookup(Optional<DefaultValueResult> result, boolean ambiguous) {
+    static final Lookup NONE = new Lookup(Optional.empty(), false);
+    static final Lookup AMBIGUOUS = new Lookup(Optional.empty(), true);
+  }
+
+  private Lookup lookup(String digits, String requestedCn,
       String requestedCountry, String tableCountry, int year, boolean fallback) {
     List<CbamDefaultValue> rows = repository.findByCountryIgnoreCase(tableCountry);
-    Optional<CbamDefaultValue> best = rows.stream()
-        .filter(r -> r.getCnCodeDigits() != null && digits.startsWith(r.getCnCodeDigits()))
-        .max(Comparator.comparingInt(r -> r.getCnCodeDigits().length()));
+    if (ambiguousBelow(rows, digits)) {
+      return Lookup.AMBIGUOUS;
+    }
+    Optional<CbamDefaultValue> best = longestPrefixRow(rows, digits);
     if (best.isEmpty()) {
-      return Optional.empty();
+      // A code shorter than the printed rows (e.g. 7217 with rows 7217 10 … 7217 90): all rows
+      // below it carry the same values (checked above), so any of them is the value of the code.
+      best = rowsBelow(rows, digits).stream()
+          .min(Comparator.comparing(CbamDefaultValue::getCnCodeDigits));
+    }
+    if (best.isEmpty()) {
+      return Lookup.NONE;
     }
     CbamDefaultValue row = best.get();
     BigDecimal value = valueForYear(row, year);
     if (value == null) {
       // '–' in the most specific row: Annex I says use 'Other countries and territories'.
-      return Optional.empty();
+      return Lookup.NONE;
     }
-    return Optional.of(new DefaultValueResult(requestedCn, row.getCnCode(), requestedCountry,
-        row.getCountry(), fallback, year, row.getDirect(), row.getIndirect(), row.getTotal(),
-        value, row.getBmRoute(), row.getSource()));
+    return new Lookup(Optional.of(new DefaultValueResult(requestedCn, row.getCnCode(),
+        requestedCountry, row.getCountry(), fallback, year, row.getDirect(), row.getIndirect(),
+        row.getTotal(), value, row.getBmRoute(), row.getSource())), false);
+  }
+
+  private static Optional<CbamDefaultValue> longestPrefixRow(List<CbamDefaultValue> rows,
+      String digits) {
+    return rows.stream()
+        .filter(r -> r.getCnCodeDigits() != null && digits.startsWith(r.getCnCodeDigits()))
+        .max(Comparator.comparingInt(r -> r.getCnCodeDigits().length()));
+  }
+
+  private static List<CbamDefaultValue> rowsBelow(List<CbamDefaultValue> rows, String digits) {
+    List<CbamDefaultValue> below = new ArrayList<>();
+    for (CbamDefaultValue r : rows) {
+      String d = r.getCnCodeDigits();
+      if (d != null && d.length() > digits.length() && d.startsWith(digits)) {
+        below.add(r);
+      }
+    }
+    return below;
+  }
+
+  /**
+   * True when the rows below {@code digits} (plus the row the code itself falls under, if any)
+   * do not all carry the same values. A code with nothing below it is never ambiguous.
+   */
+  static boolean ambiguousBelow(List<CbamDefaultValue> rows, String digits) {
+    List<CbamDefaultValue> below = rowsBelow(rows, digits);
+    if (below.isEmpty()) {
+      return false;
+    }
+    Set<List<BigDecimal>> values = new HashSet<>();
+    longestPrefixRow(rows, digits).ifPresent(r -> values.add(signature(r)));
+    for (CbamDefaultValue r : below) {
+      values.add(signature(r));
+    }
+    return values.size() > 1;
+  }
+
+  /** Values compared between rows; scale-independent (2,290 equals 2,29). */
+  private static List<BigDecimal> signature(CbamDefaultValue r) {
+    return Arrays.asList(strip(r.getDirect()), strip(r.getIndirect()), strip(r.getTotal()),
+        strip(r.getValue2026()), strip(r.getValue2027()), strip(r.getValue2028Onwards()));
+  }
+
+  private static BigDecimal strip(BigDecimal v) {
+    return v == null ? null : v.stripTrailingZeros();
+  }
+
+  /** Rows of a sector grouped by country table; loaded once (seed data does not change at runtime). */
+  private Map<String, List<CbamDefaultValue>> rowsByCountry(String sector) {
+    return sectorCache.computeIfAbsent(sector, s -> {
+      Map<String, List<CbamDefaultValue>> byCountry = new HashMap<>();
+      for (CbamDefaultValue r : repository.findBySector(s)) {
+        byCountry.computeIfAbsent(r.getCountry(), k -> new ArrayList<>()).add(r);
+      }
+      return byCountry;
+    });
   }
 
   private String canonicalCountry(String country) {

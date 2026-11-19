@@ -149,6 +149,27 @@ public enum SabirnaTackaFlow {
     // ── Regular unwrought flow ─────────────────────────────────────────────
 
     /**
+     * Unwrought Aluminium (CN 7601) – BOTH, first pass (primary done, secondary NOT done yet).
+     *   ALU_DECLARATION_PRODUCT          = UNWROUGHT_CN7601
+     *   ALU_UNWROUGHT_PRODUCTION_METHOD  = BOTH
+     *   ALU_SECONDARY_UNWROUGHT_SOURCES  = ! (no answer → secondary not started)
+     * → ALU_SECONDARY_UNWROUGHT_SOURCES (start secondary flow)
+     *
+     * Second pass (secondary answered) no longer matches → falls through to ALU_UNWROUGHT_DIRECT
+     * → ALU_UNWROUGHT_ADDITIONAL. Must stay BEFORE ALU_UNWROUGHT_DIRECT (first match wins).
+     */
+    ALU_UNWROUGHT_BOTH_FIRST_PASS(
+            "ALU_UNWROUGHT_BOTH_FIRST_PASS",
+            "ALU_SECONDARY_UNWROUGHT_SOURCES",
+            List.of("ALU_DECLARATION", "ALU_UNWROUGHT", "ALU_DATA", "FUEL_INPUT", "ALU_EMISSIONS_INPUT"),
+            Map.of(
+                    "ALU_DECLARATION_PRODUCT", "UNWROUGHT_CN7601",
+                    "ALU_UNWROUGHT_PRODUCTION_METHOD", "BOTH",
+                    "ALU_SECONDARY_UNWROUGHT_SOURCES", "!"
+            )
+    ),
+
+    /**
      * Unwrought Aluminium (CN 7601) – any production method.
      *   ALU_DECLARATION_PRODUCT = UNWROUGHT_CN7601
      * → ALU_UNWROUGHT_ADDITIONAL (scrap / pre-consumer / other-elements questions)
@@ -188,6 +209,58 @@ public enum SabirnaTackaFlow {
     public String toStepCode() { return toStepCode; }
     public List<String> steps() { return steps; }
     public Map<String, String> conditions() { return conditions; }
+
+    /** Read access to the saved answers of one calculation, used by {@link #firstMatch}. */
+    public interface AnswerLookup {
+        /** False when no question with this code exists (the condition then never matches). */
+        boolean questionExists(String questionCode);
+
+        /** True when the calculation has a saved answer for this question. */
+        boolean hasAnswer(String questionCode);
+
+        /** True when the latest saved answer equals the given option code. */
+        boolean answerMatches(String questionCode, String optionCode);
+    }
+
+    /**
+     * First flow (in declaration order) whose conditions all match, or null.
+     * {@code "!"} = no answer, {@code "*"} = any answer, otherwise the option code must match.
+     */
+    public static SabirnaTackaFlow firstMatch(AnswerLookup lookup) {
+        for (SabirnaTackaFlow flow : values()) {
+            if (flow.matches(lookup)) {
+                return flow;
+            }
+        }
+        return null;
+    }
+
+    private boolean matches(AnswerLookup lookup) {
+        for (Map.Entry<String, String> condition : conditions.entrySet()) {
+            String questionCode = condition.getKey();
+            String expected = condition.getValue();
+            if (!lookup.questionExists(questionCode)) {
+                return false;
+            }
+            boolean hasAnswer = lookup.hasAnswer(questionCode);
+            if (NONE.equals(expected)) {
+                if (hasAnswer) {
+                    return false;
+                }
+                continue;
+            }
+            if (!hasAnswer) {
+                return false;
+            }
+            if (ANY.equals(expected)) {
+                continue;
+            }
+            if (!lookup.answerMatches(questionCode, expected)) {
+                return false;
+            }
+        }
+        return true;
+    }
 
     /** Fast membership check: does this flow contain the given step code? */
     public boolean containsStep(String stepCode) {

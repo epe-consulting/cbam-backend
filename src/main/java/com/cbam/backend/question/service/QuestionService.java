@@ -22,10 +22,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
 
 @Service
 public class QuestionService extends AbstractLoggingService {
@@ -421,57 +423,45 @@ public class QuestionService extends AbstractLoggingService {
     private String resolveSabirnaTackaFromEnum(Long calculationId) {
         log.debug("Evaluating SabirnaTackaFlow enum for calculationId={}", calculationId);
 
-        for (SabirnaTackaFlow flow : SabirnaTackaFlow.values()) {
-            boolean allConditionsMet = true;
+        // Condition evaluation lives in SabirnaTackaFlow.firstMatch (unit-tested); this lookup only
+        // reads the latest saved answer per question (a step may be visited twice).
+        Map<String, Optional<Question>> questions = new HashMap<>();
+        Map<String, Optional<CalculationAnswer>> answers = new HashMap<>();
+        Function<String, Optional<Question>> question =
+                code -> questions.computeIfAbsent(code, questionRepository::findByCode);
+        Function<String, Optional<CalculationAnswer>> answer =
+                code -> answers.computeIfAbsent(code, c -> question.apply(c)
+                        .flatMap(q -> calculationAnswerRepository
+                                .findTopByCalculation_IdAndQuestion_IdOrderByIdDesc(calculationId, q.getId())));
 
-            for (Map.Entry<String, String> condition : flow.conditions().entrySet()) {
-                String questionCode = condition.getKey();
-                String expected = condition.getValue();
-
-                // Look up question by code
-                Optional<Question> questionOpt = questionRepository.findByCode(questionCode);
-                if (questionOpt.isEmpty()) {
-                    allConditionsMet = false;
-                    break;
-                }
-                Long questionId = questionOpt.get().getId();
-
-                // Look up saved answer (latest, in case step was visited twice)
-                Optional<CalculationAnswer> answerOpt = calculationAnswerRepository
-                        .findTopByCalculation_IdAndQuestion_IdOrderByIdDesc(calculationId, questionId);
-                boolean hasAnswer = answerOpt.isPresent();
-
-                // "!" (NONE) = no answer must exist (user has NOT been through that step)
-                if (SabirnaTackaFlow.NONE.equals(expected)) {
-                    if (hasAnswer) { allConditionsMet = false; break; }
-                    continue; // no answer = condition met
-                }
-
-                // "*" (ANY) = any answer must exist (user HAS been through that step)
-                if (SabirnaTackaFlow.ANY.equals(expected)) {
-                    if (!hasAnswer) { allConditionsMet = false; break; }
-                    continue; // has answer = condition met
-                }
-
-                // Exact option code match
-                if (!hasAnswer) { allConditionsMet = false; break; }
-                if (!answerMatchesOptionCode(answerOpt.get(), questionId, expected)) {
-                    allConditionsMet = false;
-                    break;
-                }
+        SabirnaTackaFlow flow = SabirnaTackaFlow.firstMatch(new SabirnaTackaFlow.AnswerLookup() {
+            @Override
+            public boolean questionExists(String questionCode) {
+                return question.apply(questionCode).isPresent();
             }
 
-            if (allConditionsMet) {
-                // Red u step_route_rule ima value_text_equals = flowCode; to_step_code iz tog reda
-                Optional<StepRouteRule> ruleOpt = stepRouteRuleRepository.findByFromStepCodeAndValueTextEquals("SABIRNA_TACKA", flow.flowCode());
-                String toStep = ruleOpt.map(StepRouteRule::getToStepCode).orElse(flow.toStepCode());
-                log.info("SabirnaTackaFlow matched: flow={} -> toStepCode={} (from {})", flow.flowCode(), toStep, ruleOpt.isPresent() ? "DB" : "enum fallback");
-                return toStep;
+            @Override
+            public boolean hasAnswer(String questionCode) {
+                return answer.apply(questionCode).isPresent();
             }
+
+            @Override
+            public boolean answerMatches(String questionCode, String optionCode) {
+                return answer.apply(questionCode)
+                        .map(a -> answerMatchesOptionCode(a, question.apply(questionCode).get().getId(), optionCode))
+                        .orElse(false);
+            }
+        });
+
+        if (flow == null) {
+            log.debug("No SabirnaTackaFlow matched for calculationId={}", calculationId);
+            return null;
         }
-
-        log.debug("No SabirnaTackaFlow matched for calculationId={}", calculationId);
-        return null;
+        // Red u step_route_rule ima value_text_equals = flowCode; to_step_code iz tog reda
+        Optional<StepRouteRule> ruleOpt = stepRouteRuleRepository.findByFromStepCodeAndValueTextEquals("SABIRNA_TACKA", flow.flowCode());
+        String toStep = ruleOpt.map(StepRouteRule::getToStepCode).orElse(flow.toStepCode());
+        log.info("SabirnaTackaFlow matched: flow={} -> toStepCode={} (from {})", flow.flowCode(), toStep, ruleOpt.isPresent() ? "DB" : "enum fallback");
+        return toStep;
     }
 
     /**
