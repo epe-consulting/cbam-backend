@@ -224,6 +224,61 @@ class AluminiumGoldenResultTest {
   }
 
   @Test
+  void flueGas_allCarbonatesOfTable3() {
+    // post/content/045: every carbonate of IR 2025/2547 Annex II, Section G, Table 3 (p. 63),
+    // Method A per B.9.1.1 (p. 49). The sources have no worked example for aluminium flue gas,
+    // so the expected values are quantity × Table 3 factor (see OPEN_QUESTIONS.md).
+    flueGasFormulas();
+    FlueGasCarbonatesMigrationTest.EXPRESSIONS.forEach((code, expr) -> formula(code, expr, "ALUMINIUM",
+        "ALU_FLUE_GAS_TREATMENT", "QTY", FlueGasCarbonatesMigrationTest.QUANTITY_QUESTIONS.get(code)));
+    answer("ALU_FLUE_GAS_TREATMENT", "ALU_FLUE_GAS_TREATMENT", "CARBONATES");
+    answer("ALU_FLUE_GAS_SODA_ASH_QTY", "ALU_FLUE_GAS_TREATMENT", "2");
+    answer("ALU_FLUE_GAS_LIMESTONE_QTY", "ALU_FLUE_GAS_TREATMENT", "3");
+    answer("ALU_FLUE_GAS_MGCO3_QTY", "ALU_FLUE_GAS_TREATMENT", "1");
+    answer("ALU_FLUE_GAS_BACO3_QTY", "ALU_FLUE_GAS_TREATMENT", "1");
+    answer("ALU_FLUE_GAS_LI2CO3_QTY", "ALU_FLUE_GAS_TREATMENT", "1");
+    answer("ALU_FLUE_GAS_K2CO3_QTY", "ALU_FLUE_GAS_TREATMENT", "1");
+    answer("ALU_FLUE_GAS_SRCO3_QTY", "ALU_FLUE_GAS_TREATMENT", "1");
+    answer("ALU_FLUE_GAS_NAHCO3_QTY", "ALU_FLUE_GAS_TREATMENT", "1");
+    answer("ALU_FLUE_GAS_FECO3_QTY", "ALU_FLUE_GAS_TREATMENT", "2.5");
+
+    CalculationResult result = service.computeAndStore(CALC_ID);
+
+    // soda ash and limestone unchanged: 2 × 0.415, 3 × 0.440
+    assertSum(result, "ALU_FLUE_GAS_SODA_ASH", "0.83");
+    assertSum(result, "ALU_FLUE_GAS_LIMESTONE", "1.32");
+    // 1 t each × Table 3 factor
+    assertSum(result, "ALU_FLUE_GAS_MGCO3", "0.522");
+    assertSum(result, "ALU_FLUE_GAS_BACO3", "0.223");
+    assertSum(result, "ALU_FLUE_GAS_LI2CO3", "0.596");
+    assertSum(result, "ALU_FLUE_GAS_K2CO3", "0.318");
+    assertSum(result, "ALU_FLUE_GAS_SRCO3", "0.298");
+    assertSum(result, "ALU_FLUE_GAS_NAHCO3", "0.524");
+    // 2.5 t × 0.380
+    assertSum(result, "ALU_FLUE_GAS_FECO3", "0.95");
+    assertEquals(9, result.getItems().size());
+    assertAllItemsTco2e(result);
+    // 0.83 + 1.32 + 0.522 + 0.223 + 0.596 + 0.318 + 0.298 + 0.524 + 0.95
+    assertDecimal("5.581", result.getTotalEmissions());
+  }
+
+  @Test
+  void flueGas_unansweredCarbonatesGiveNoItems() {
+    // Only soda ash answered: the 7 new formulas produce nothing (old calculations unchanged).
+    flueGasFormulas();
+    FlueGasCarbonatesMigrationTest.EXPRESSIONS.forEach((code, expr) -> formula(code, expr, "ALUMINIUM",
+        "ALU_FLUE_GAS_TREATMENT", "QTY", FlueGasCarbonatesMigrationTest.QUANTITY_QUESTIONS.get(code)));
+    answer("ALU_FLUE_GAS_TREATMENT", "ALU_FLUE_GAS_TREATMENT", "SODA_ASH");
+    answer("ALU_FLUE_GAS_SODA_ASH_QTY", "ALU_FLUE_GAS_TREATMENT", "2");
+
+    CalculationResult result = service.computeAndStore(CALC_ID);
+
+    assertSum(result, "ALU_FLUE_GAS_SODA_ASH", "0.83");
+    assertEquals(1, result.getItems().size());
+    assertDecimal("0.83", result.getTotalEmissions());
+  }
+
+  @Test
   void answerSetC_ownPlantAndSoderbergDefault() {
     formula("ALU_OWN_PLANT_ELECTRICITY_EMISSIONS", FormulaUnitMigrationTest.EF_PER_UNIT, "ALUMINIUM",
         "ALU_OWN_PLANT_CONSUMPTION", "QTY", "ALU_OWN_PLANT_CONSUMPTION_AMOUNT", "EF_VALUE",

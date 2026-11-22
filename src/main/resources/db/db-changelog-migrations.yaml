@@ -834,6 +834,16 @@ databaseChangeLog:
             splitStatements: false
             stripComments: false
 
+  - changeSet:
+      id: post-045-alu-flue-gas-other-carbonates
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/045-alu-flue-gas-other-carbonates.sql
+            relativeToChangelogFile: false
+            splitStatements: false
+            stripComments: false
+
 #  - changeSet:
 #      id: post-009-question-data-3
 #      author: cbam

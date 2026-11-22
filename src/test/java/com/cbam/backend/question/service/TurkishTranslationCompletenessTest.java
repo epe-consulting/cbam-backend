@@ -23,17 +23,27 @@ import org.junit.jupiter.api.Test;
  */
 class TurkishTranslationCompletenessTest {
 
-  private static final Path TR = ChangelogSql.RESOURCES.resolve(
-      "db/changelog/post/content/044-translations-tr.sql");
   /** First VALUES tuple column(s) of the question and option blocks of 044. */
   private static final Pattern Q_ROW = Pattern.compile("^\\s*\\('([A-Z][A-Z0-9_]*)', '");
   private static final Pattern O_ROW =
       Pattern.compile("^\\s*\\('([A-Z][A-Z0-9_]*)', '([A-Z][A-Z0-9_]*)', '");
 
-  private static String block(String sql, String table) {
-    int start = sql.indexOf("INSERT INTO " + table + " ");
-    int end = sql.indexOf("ON CONFLICT", start);
-    return sql.substring(start, end);
+  /** All 'tr' VALUES blocks of the given table in 044 and the later translation files. */
+  private static String block(String table) throws Exception {
+    StringBuilder out = new StringBuilder();
+    for (Path file : ChangelogSql.TR_TRANSLATION_FILES) {
+      String sql = Files.readString(file, StandardCharsets.UTF_8);
+      int start = sql.indexOf("INSERT INTO " + table + " ");
+      while (start >= 0) {
+        int end = sql.indexOf("ON CONFLICT", start);
+        String b = sql.substring(start, end);
+        if (b.contains("'tr'")) {
+          out.append(b).append('\n');
+        }
+        start = sql.indexOf("INSERT INTO " + table + " ", end);
+      }
+    }
+    return out.toString();
   }
 
   @Test
@@ -44,16 +54,15 @@ class TurkishTranslationCompletenessTest {
 
   @Test
   void everyQuestionAndOptionHasATurkishRow() throws Exception {
-    String sql = Files.readString(TR, StandardCharsets.UTF_8);
     Set<String> trQuestions = new HashSet<>();
-    for (String line : block(sql, "question_translation").split("\n")) {
+    for (String line : block("question_translation").split("\n")) {
       Matcher m = Q_ROW.matcher(line);
       if (m.find()) {
         trQuestions.add(m.group(1));
       }
     }
     Set<String> trOptions = new HashSet<>();
-    for (String line : block(sql, "question_option_translation").split("\n")) {
+    for (String line : block("question_option_translation").split("\n")) {
       Matcher m = O_ROW.matcher(line);
       if (m.find()) {
         trOptions.add(m.group(1) + "/" + m.group(2));
