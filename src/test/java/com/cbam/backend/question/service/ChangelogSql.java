@@ -23,6 +23,15 @@ public final class ChangelogSql {
   public static final Path RESOURCES = Path.of("src/main/resources");
   public static final Path MASTER = RESOURCES.resolve("db/db-changelog-migrations.yaml");
   public static final Path EN_TRANSLATIONS = RESOURCES.resolve("db/changelog/post/content/030-question-translations-en.sql");
+  /** Files with 'en' question / option rows: 030 and the later migrations that add questions. */
+  public static final List<Path> EN_TRANSLATION_FILES = List.of(
+      EN_TRANSLATIONS,
+      RESOURCES.resolve("db/changelog/post/content/045-alu-flue-gas-other-carbonates.sql"));
+  /** Files with 'tr' question / option rows (VALUES blocks): 044 and later migrations. */
+  public static final List<Path> TR_TRANSLATION_FILES = List.of(
+      RESOURCES.resolve("db/changelog/post/content/044-translations-tr.sql"),
+      RESOURCES.resolve("db/changelog/post/content/045-alu-flue-gas-other-carbonates.sql"),
+      RESOURCES.resolve("db/changelog/post/content/050-al2-question-translations-tr.sql"));
   public static final Path BS_STANDARD = RESOURCES.resolve("db/changelog/post/content/029-question-texts-bs-standard.sql");
 
   private static final String CODE = "'([A-Z][A-Z0-9_]*)'";
@@ -109,14 +118,17 @@ public final class ChangelogSql {
     return live;
   }
 
-  /** question code -> [label, help_text] of the 'en' rows in post/content/030. */
+  /** question code -> [label, help_text] of the 'en' rows in post/content/030 (and later files). */
   public static Map<String, String[]> enQuestionRows() throws IOException {
     Map<String, String[]> rows = new LinkedHashMap<>();
-    for (String st : statements(Files.readString(EN_TRANSLATIONS, StandardCharsets.UTF_8))) {
+    for (String st : enStatements()) {
       if (!st.startsWith("INSERT INTO question_translation")) {
         continue;
       }
       List<String> literals = literals(st);
+      if (literals.isEmpty() || !"en".equals(literals.get(0))) {
+        continue;
+      }
       // literals: 'en', label, help_text?, code
       Matcher q = Q_CODE.matcher(st);
       if (!q.find()) {
@@ -128,11 +140,15 @@ public final class ChangelogSql {
     return rows;
   }
 
-  /** "QUESTION/OPTION" -> label of the 'en' option rows in post/content/030. */
+  /** "QUESTION/OPTION" -> label of the 'en' option rows in post/content/030 (and later files). */
   public static Map<String, String> enOptionRows() throws IOException {
     Map<String, String> rows = new LinkedHashMap<>();
-    for (String st : statements(Files.readString(EN_TRANSLATIONS, StandardCharsets.UTF_8))) {
+    for (String st : enStatements()) {
       if (!st.startsWith("INSERT INTO question_option_translation")) {
+        continue;
+      }
+      List<String> lits = literals(st);
+      if (lits.isEmpty() || !"en".equals(lits.get(0))) {
         continue;
       }
       Matcher q = Q_CODE.matcher(st);
@@ -157,6 +173,14 @@ public final class ChangelogSql {
       rows.put(code, new String[] {literals.get(0), help});
     }
     return rows;
+  }
+
+  private static List<String> enStatements() throws IOException {
+    List<String> out = new ArrayList<>();
+    for (Path file : EN_TRANSLATION_FILES) {
+      out.addAll(statements(Files.readString(file, StandardCharsets.UTF_8)));
+    }
+    return out;
   }
 
   /** Single-quoted SQL string literals of a statement, unescaped. */

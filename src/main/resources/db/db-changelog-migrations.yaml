@@ -834,6 +834,76 @@ databaseChangeLog:
             splitStatements: false
             stripComments: false
 
+  - changeSet:
+      id: post-045-alu-flue-gas-other-carbonates
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/045-alu-flue-gas-other-carbonates.sql
+            relativeToChangelogFile: false
+            splitStatements: false
+            stripComments: false
+
+  - changeSet:
+      id: post-046-al2-product-category
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/046-al2-product-category.sql
+            relativeToChangelogFile: false
+            splitStatements: false
+            stripComments: false
+
+  - changeSet:
+      id: pre-040-al2-default-value-override
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/pre/040-al2-default-value-override.sql
+            relativeToChangelogFile: false
+            splitStatements: false
+            stripComments: false
+
+  - changeSet:
+      id: post-047-seed-al2-default-value-override
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/047-seed-al2-default-value-override.sql
+            relativeToChangelogFile: false
+            splitStatements: false
+            stripComments: false
+
+  - changeSet:
+      id: post-048-seed-al2-wizard
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/048-seed-al2-wizard.sql
+            relativeToChangelogFile: false
+            splitStatements: false
+            stripComments: false
+
+  - changeSet:
+      id: post-049-al2-question-translations-en
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/049-al2-question-translations-en.sql
+            relativeToChangelogFile: false
+            splitStatements: false
+            stripComments: false
+
+  - changeSet:
+      id: post-050-al2-question-translations-tr
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/post/content/050-al2-question-translations-tr.sql
+            relativeToChangelogFile: false
+            splitStatements: false
+            stripComments: false
+
 #  - changeSet:
 #      id: post-009-question-data-3
 #      author: cbam
@@ -863,3 +933,13 @@ databaseChangeLog:
 #            relativeToChangelogFile: false
 #            splitStatements: true
 #            stripComments: false
+
+  - changeSet:
+      id: pre-041-monitoring-plan-schema
+      author: cbam
+      changes:
+        - sqlFile:
+            path: db/changelog/pre/041-monitoring-plan-schema.sql
+            relativeToChangelogFile: false
+            splitStatements: false
+            stripComments: false

@@ -1,6 +1,7 @@
 package com.cbam.backend.calculation_result.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -149,7 +150,9 @@ class AluminiumGoldenResultTest {
 
     CalculationResult result = service.computeAndStore(CALC_ID);
 
-    assertEquals(2025, result.getReportYear());
+    // Report year = year of the reporting period (2026-01-01); factor rows are still looked up for
+    // their data year 2025 (see the grid EF stub above), so the emission values are unchanged.
+    assertEquals(2026, result.getReportYear());
     // 1000 × 0.2 / 1000 + 500 × 2.5 / 1000 (was 1450 kg)
     assertSum(result, "FUEL_COMBUSTION_EMISSIONS", "1.45");
     // 1000 t × 0.90 × 44/12 (unchanged, already t CO2)
@@ -214,13 +217,112 @@ class AluminiumGoldenResultTest {
     assertSum(result, "ALU_DIRECT_INDIRECT_SUM", "1.5");
     // Eq. 21-26: AEM 1; CF4 0.143 t; C2F6 0.017303 t; 0.143 × 6630 + 0.017303 × 11100
     assertSum(result, "ALU_PFC_ANODE_EFFECT_FREQUENCY", "1140.1533");
-    // 10 kg × 10.49 / 1000 + 20 kg × 3 / 1000 (was 164.9 kg)
-    assertSum(result, "ALU_EXTERNAL_UNWROUGHT_EMBEDDED_EMISSIONS", "0.1649");
+    // EU row counts as zero (IR 2025/2547 Annex III B, p. 72; was 10 kg × 10.49 / 1000) + 20 kg × 3 / 1000
+    assertSum(result, "ALU_EXTERNAL_UNWROUGHT_EMBEDDED_EMISSIONS", "0.06");
     assertSum(result, "ALU_EXTERNAL_EMBEDDED_DEFAULT", "0");
     assertEquals(6, result.getItems().size());
     assertAllItemsTco2e(result);
-    // 0.83 + 1.32 + 1.5 + 1140.1533 + 0.1649 (was 1142470.0 mixed units, then 1144.2682 incl. indirect)
-    assertDecimal("1143.9682", result.getTotalEmissions());
+    // 0.83 + 1.32 + 1.5 + 1140.1533 + 0.06 (was 1143.9682 with the EU row at 10.49)
+    assertDecimal("1143.8633", result.getTotalEmissions());
+  }
+
+  @Test
+  void externalUnwrought_euAndAnnexIIIOriginsCountAsZero() {
+    // IR 2025/2547 Annex III, point B (p. 72): precursor from the Union or from a country of
+    // Annex III point 1 to Reg. 2023/956 (Iceland, Liechtenstein, Norway, Switzerland, ...) = 0.
+    formula("ALU_EXTERNAL_UNWROUGHT_EMBEDDED_EMISSIONS", FormulaUnitMigrationTest.KG_EMBEDDED,
+        "ALUMINIUM", "ALU_EXTERNAL_UNWROUGHT");
+    answer("ALU_EXTERNAL_UNWROUGHT_ENTRY", "ALU_EXTERNAL_UNWROUGHT",
+        "{\"drzava\":\"Germany\",\"kolicina\":\"1000\",\"clanica_eu\":\"EU_MEMBER\"}");
+    answer("ALU_EXTERNAL_UNWROUGHT_ENTRY", "ALU_EXTERNAL_UNWROUGHT",
+        "{\"drzava\":\"Norway\",\"kolicina\":\"1000\",\"clanica_eu\":\"NON_EU_MEMBER\",\"emisije_poznate\":\"YES\",\"ugradjene_emisije\":\"5\"}");
+    answer("ALU_EXTERNAL_UNWROUGHT_ENTRY", "ALU_EXTERNAL_UNWROUGHT",
+        "{\"drzava\":\"Switzerland\",\"kolicina\":\"1000\",\"clanica_eu\":\"NON_EU_MEMBER\",\"emisije_poznate\":\"NO\"}");
+    // non-EU, emissions known: 1000 kg × 2 / 1000 = 2 t
+    answer("ALU_EXTERNAL_UNWROUGHT_ENTRY", "ALU_EXTERNAL_UNWROUGHT",
+        "{\"drzava\":\"Serbia\",\"kolicina\":\"1000\",\"clanica_eu\":\"NON_EU_MEMBER\",\"emisije_poznate\":\"YES\",\"ugradjene_emisije\":\"2\"}");
+    // non-EU, emissions unknown: existing default 10.49 (unsourced, OPEN_QUESTIONS.md) -> 10.49 t
+    answer("ALU_EXTERNAL_UNWROUGHT_ENTRY", "ALU_EXTERNAL_UNWROUGHT",
+        "{\"drzava\":\"Serbia\",\"kolicina\":\"1000\",\"clanica_eu\":\"NON_EU_MEMBER\",\"emisije_poznate\":\"NO\"}");
+
+    CalculationResult result = service.computeAndStore(CALC_ID);
+
+    List<BigDecimal> values = result.getItems().stream()
+        .filter(i -> "ALU_EXTERNAL_UNWROUGHT_EMBEDDED_EMISSIONS".equals(i.getFormulaCode()))
+        .map(CalculationResultItem::getResultValue)
+        .toList();
+    assertEquals(5, values.size());
+    assertDecimal("0", values.get(0));     // Germany (EU)
+    assertDecimal("0", values.get(1));     // Norway, even with an entered value
+    assertDecimal("0", values.get(2));     // Switzerland
+    assertDecimal("2", values.get(3));     // Serbia, known
+    assertDecimal("10.49", values.get(4)); // Serbia, unknown
+    assertDecimal("12.49", result.getTotalEmissions());
+  }
+
+  @Test
+  void zeroOriginRule() {
+    assertTrue(CalculationResultService.isZeroEmbeddedOrigin("EU_MEMBER", "Germany"));
+    assertTrue(CalculationResultService.isZeroEmbeddedOrigin("NON_EU_MEMBER", " norway "));
+    assertTrue(CalculationResultService.isZeroEmbeddedOrigin(null, "Liechtenstein"));
+    assertTrue(CalculationResultService.isZeroEmbeddedOrigin(null, "Iceland"));
+    assertFalse(CalculationResultService.isZeroEmbeddedOrigin("NON_EU_MEMBER", "Serbia"));
+    assertFalse(CalculationResultService.isZeroEmbeddedOrigin(null, null));
+  }
+
+  @Test
+  void flueGas_allCarbonatesOfTable3() {
+    // post/content/045: every carbonate of IR 2025/2547 Annex II, Section G, Table 3 (p. 63),
+    // Method A per B.9.1.1 (p. 49). The sources have no worked example for aluminium flue gas,
+    // so the expected values are quantity × Table 3 factor (see OPEN_QUESTIONS.md).
+    flueGasFormulas();
+    FlueGasCarbonatesMigrationTest.EXPRESSIONS.forEach((code, expr) -> formula(code, expr, "ALUMINIUM",
+        "ALU_FLUE_GAS_TREATMENT", "QTY", FlueGasCarbonatesMigrationTest.QUANTITY_QUESTIONS.get(code)));
+    answer("ALU_FLUE_GAS_TREATMENT", "ALU_FLUE_GAS_TREATMENT", "CARBONATES");
+    answer("ALU_FLUE_GAS_SODA_ASH_QTY", "ALU_FLUE_GAS_TREATMENT", "2");
+    answer("ALU_FLUE_GAS_LIMESTONE_QTY", "ALU_FLUE_GAS_TREATMENT", "3");
+    answer("ALU_FLUE_GAS_MGCO3_QTY", "ALU_FLUE_GAS_TREATMENT", "1");
+    answer("ALU_FLUE_GAS_BACO3_QTY", "ALU_FLUE_GAS_TREATMENT", "1");
+    answer("ALU_FLUE_GAS_LI2CO3_QTY", "ALU_FLUE_GAS_TREATMENT", "1");
+    answer("ALU_FLUE_GAS_K2CO3_QTY", "ALU_FLUE_GAS_TREATMENT", "1");
+    answer("ALU_FLUE_GAS_SRCO3_QTY", "ALU_FLUE_GAS_TREATMENT", "1");
+    answer("ALU_FLUE_GAS_NAHCO3_QTY", "ALU_FLUE_GAS_TREATMENT", "1");
+    answer("ALU_FLUE_GAS_FECO3_QTY", "ALU_FLUE_GAS_TREATMENT", "2.5");
+
+    CalculationResult result = service.computeAndStore(CALC_ID);
+
+    // soda ash and limestone unchanged: 2 × 0.415, 3 × 0.440
+    assertSum(result, "ALU_FLUE_GAS_SODA_ASH", "0.83");
+    assertSum(result, "ALU_FLUE_GAS_LIMESTONE", "1.32");
+    // 1 t each × Table 3 factor
+    assertSum(result, "ALU_FLUE_GAS_MGCO3", "0.522");
+    assertSum(result, "ALU_FLUE_GAS_BACO3", "0.223");
+    assertSum(result, "ALU_FLUE_GAS_LI2CO3", "0.596");
+    assertSum(result, "ALU_FLUE_GAS_K2CO3", "0.318");
+    assertSum(result, "ALU_FLUE_GAS_SRCO3", "0.298");
+    assertSum(result, "ALU_FLUE_GAS_NAHCO3", "0.524");
+    // 2.5 t × 0.380
+    assertSum(result, "ALU_FLUE_GAS_FECO3", "0.95");
+    assertEquals(9, result.getItems().size());
+    assertAllItemsTco2e(result);
+    // 0.83 + 1.32 + 0.522 + 0.223 + 0.596 + 0.318 + 0.298 + 0.524 + 0.95
+    assertDecimal("5.581", result.getTotalEmissions());
+  }
+
+  @Test
+  void flueGas_unansweredCarbonatesGiveNoItems() {
+    // Only soda ash answered: the 7 new formulas produce nothing (old calculations unchanged).
+    flueGasFormulas();
+    FlueGasCarbonatesMigrationTest.EXPRESSIONS.forEach((code, expr) -> formula(code, expr, "ALUMINIUM",
+        "ALU_FLUE_GAS_TREATMENT", "QTY", FlueGasCarbonatesMigrationTest.QUANTITY_QUESTIONS.get(code)));
+    answer("ALU_FLUE_GAS_TREATMENT", "ALU_FLUE_GAS_TREATMENT", "SODA_ASH");
+    answer("ALU_FLUE_GAS_SODA_ASH_QTY", "ALU_FLUE_GAS_TREATMENT", "2");
+
+    CalculationResult result = service.computeAndStore(CALC_ID);
+
+    assertSum(result, "ALU_FLUE_GAS_SODA_ASH", "0.83");
+    assertEquals(1, result.getItems().size());
+    assertDecimal("0.83", result.getTotalEmissions());
   }
 
   @Test

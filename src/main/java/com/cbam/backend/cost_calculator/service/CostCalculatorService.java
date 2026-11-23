@@ -31,10 +31,13 @@ public class CostCalculatorService extends AbstractLoggingService {
     private static final int EMISSION_SCALE = 4;
 
     /**
-     * CBAM factor for calendar year 2026 (definitive phase phase-in).
-     * Increases in later years as free allocation is phased out.
+     * CBAM factor for calendar year 2026 = share of free allocation still granted (97.5 %).
+     * Source: Guidance Document No. 4 (Free allocation adjustment), Eq. (2) p. 11 and Table 2-1 p. 13.
+     * The binding value is in Directive 2003/87/EC Art. 10a(1a) as amended, which is not in
+     * docs/cbam-sources (only the 2003 original is). CSCF 2026 = 1.0 (same table, preliminary).
+     * Decreases in later years as free allocation is phased out.
      */
-    private static final BigDecimal CBAM_FACTOR_2026 = new BigDecimal("0.025");
+    static final BigDecimal CBAM_FACTOR_2026 = new BigDecimal("0.975");
 
     private final BigDecimal platformAnnualFeeBam;
     private final BigDecimal certificatePriceEur;
@@ -158,7 +161,7 @@ public class CostCalculatorService extends AbstractLoggingService {
                 .recommendationMessage(message)
                 .disclaimer(
                         "Informative screening estimate for 2026. "
-                                + "Certificates ≈ quantity × max(0, SEE − product benchmark × CBAM factor 2.5%). "
+                                + "Certificates ≈ quantity × max(0, SEE − product benchmark × CBAM factor 97.5% (Guidance Doc. No. 4, Table 2-1; CSCF 1.0)). "
                                 + "Default SEE values are sector references already including the 2026 default-value mark-up (10%, or 1% for fertilisers) "
                                 + "aligned with Commission definitive-period practice; replace with the official default for your exact CN code and country of origin when available. "
                                 + "Does not deduct a carbon price already paid abroad. Not a CBAM declaration or legal advice.")
