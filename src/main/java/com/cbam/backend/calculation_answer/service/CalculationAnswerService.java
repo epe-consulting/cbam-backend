@@ -154,6 +154,35 @@ public class CalculationAnswerService extends AbstractLoggingService {
         return deleted;
     }
 
+    /**
+     * Back on a step that is visited several times (aluminium flue gas: primary, secondary and products
+     * stage): deletes only the answers of the latest visit, i.e. rows of the step's questions with
+     * id >= the latest answer id of the anchor question (saved first on every visit). Earlier visits
+     * are kept. No anchor answer: nothing is deleted.
+     */
+    @Transactional
+    public int deleteLatestVisit(Long calculationId, List<Long> questionIds, Long anchorQuestionId) {
+        logStart("CalculationAnswerService#deleteLatestVisit");
+        if (calculationId == null || questionIds == null || questionIds.isEmpty() || anchorQuestionId == null) {
+            logEnd("CalculationAnswerService#deleteLatestVisit");
+            return 0;
+        }
+        Long minId = calculationAnswerRepository.findByCalculation_IdAndQuestion_IdOrderByIdAsc(calculationId, anchorQuestionId).stream()
+                .filter(a -> a.getQuestion() != null && anchorQuestionId.equals(a.getQuestion().getId()))
+                .map(CalculationAnswer::getId)
+                .max(Long::compareTo)
+                .orElse(null);
+        if (minId == null) {
+            logEnd("CalculationAnswerService#deleteLatestVisit");
+            return 0;
+        }
+        int deleted = calculationAnswerRepository.deleteLatestVisit(calculationId, questionIds, minId);
+        log.info("LATEST VISIT ANSWERS DELETED: calcId={} questionIds={} fromAnswerId={} deletedCount={}",
+                calculationId, questionIds, minId, deleted);
+        logEnd("CalculationAnswerService#deleteLatestVisit");
+        return deleted;
+    }
+
     @Transactional(readOnly = true)
     public List<CalculationAnswer> getByCalculationId(Long calculationId) {
         logStart("CalculationAnswerService#getByCalculationId");

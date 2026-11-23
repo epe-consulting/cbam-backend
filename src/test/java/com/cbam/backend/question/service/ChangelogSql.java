@@ -30,7 +30,8 @@ public final class ChangelogSql {
   /** Files with 'tr' question / option rows (VALUES blocks): 044 and later migrations. */
   public static final List<Path> TR_TRANSLATION_FILES = List.of(
       RESOURCES.resolve("db/changelog/post/content/044-translations-tr.sql"),
-      RESOURCES.resolve("db/changelog/post/content/045-alu-flue-gas-other-carbonates.sql"));
+      RESOURCES.resolve("db/changelog/post/content/045-alu-flue-gas-other-carbonates.sql"),
+      RESOURCES.resolve("db/changelog/post/content/050-al2-question-translations-tr.sql"));
   public static final Path BS_STANDARD = RESOURCES.resolve("db/changelog/post/content/029-question-texts-bs-standard.sql");
 
   private static final String CODE = "'([A-Z][A-Z0-9_]*)'";

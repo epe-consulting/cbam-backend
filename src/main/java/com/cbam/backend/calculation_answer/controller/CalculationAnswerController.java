@@ -202,7 +202,8 @@ public class CalculationAnswerController {
 
     /**
      * Deletes all calculation_answer rows for the given calculation and question IDs (e.g. when user presses Back from a step).
-     * Request body: { "calculationId": number, "questionIds": number[] }
+     * Request body: { "calculationId": number, "questionIds": number[] [, "latestVisitAnchorQuestionId": number ] }
+     * With latestVisitAnchorQuestionId only the latest visit's rows are deleted (see CalculationAnswerService#deleteLatestVisit).
      */
     @DeleteMapping("/by-calculation-and-questions")
     @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
@@ -218,7 +219,12 @@ public class CalculationAnswerController {
                 error.put("message", "calculationId and questionIds are required");
                 return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
             }
-            int deleted = calculationAnswerService.deleteByCalculationIdAndQuestionIds(calculationId, questionIds);
+            // Optional: only the latest visit of a step visited several times (aluminium flue gas).
+            Long anchorQuestionId = body.get("latestVisitAnchorQuestionId") != null
+                    ? ((Number) body.get("latestVisitAnchorQuestionId")).longValue() : null;
+            int deleted = anchorQuestionId != null
+                    ? calculationAnswerService.deleteLatestVisit(calculationId, questionIds, anchorQuestionId)
+                    : calculationAnswerService.deleteByCalculationIdAndQuestionIds(calculationId, questionIds);
             Map<String, Object> response = new HashMap<>();
             response.put("success", true);
             response.put("deleted", deleted);

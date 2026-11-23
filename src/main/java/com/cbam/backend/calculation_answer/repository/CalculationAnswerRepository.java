@@ -22,6 +22,12 @@ public interface CalculationAnswerRepository extends JpaRepository<CalculationAn
     @Query("DELETE FROM CalculationAnswer c WHERE c.calculation.id = :calculationId AND c.question.id IN :questionIds")
     int deleteByCalculation_IdAndQuestion_IdIn(@Param("calculationId") Long calculationId, @Param("questionIds") List<Long> questionIds);
 
+    /** Deletes only rows with id >= minAnswerId: the latest visit of a step that is visited several times. */
+    @Modifying
+    @Query("DELETE FROM CalculationAnswer c WHERE c.calculation.id = :calculationId AND c.question.id IN :questionIds AND c.id >= :minAnswerId")
+    int deleteLatestVisit(@Param("calculationId") Long calculationId, @Param("questionIds") List<Long> questionIds,
+            @Param("minAnswerId") Long minAnswerId);
+
     boolean existsByCalculation_IdAndQuestion_Id(Long calculationId, Long questionId);
 
     @Query("SELECT c FROM CalculationAnswer c WHERE c.calculation.id = :calculationId ORDER BY c.id ASC")

@@ -1,5 +1,7 @@
 package com.cbam.backend.calculation_result.service;
 
+import com.cbam.backend.aluminium2.Aluminium2Sector;
+import com.cbam.backend.aluminium2.service.Al2ResultCalculator;
 import com.cbam.backend.anode_effect.persistence.entity.AnodeEffectFrequency;
 import com.cbam.backend.anode_effect.persistence.entity.AnodeEffectOvervoltage;
 import com.cbam.backend.anode_effect.repository.AnodeEffectFrequencyRepository;
@@ -36,7 +38,12 @@ import java.util.stream.Collectors;
 @Service
 public class CalculationResultService extends AbstractLoggingService {
 
-    private static final int DEFAULT_REPORT_YEAR = 2025;
+    /**
+     * Data year of the aluminium emission factor rows (Defra 2025 fuels, seed post-006; AIB grid rows are
+     * looked up for this year and fall back to the latest available). Used ONLY for factor lookups.
+     * The report year is the year of the reporting period chosen in PRODUCT_INFO (see computeAndStore).
+     */
+    private static final int ALUMINIUM_FACTOR_DATA_YEAR = 2025;
 
     private static final Map<String, String> FUEL_OPTION_TO_EF_NAME = Map.of(
             "COAL", "Coal (electricity generation)",
@@ -216,6 +223,9 @@ public class CalculationResultService extends AbstractLoggingService {
     @Autowired
     private CementResultCalculator cementResultCalculator;
 
+    @Autowired
+    private Al2ResultCalculator al2ResultCalculator;
+
     /**
      * Computes all applicable formulas for the given calculation and stores results.
      * Deletes any previous result before recomputing.
@@ -244,13 +254,22 @@ public class CalculationResultService extends AbstractLoggingService {
         if (cementResultCalculator != null && CementSector.isCementCalculation(allAnswers)) {
             return computeCement(calculation, allAnswers, calculationId);
         }
+        // Aluminium II (docs/aluminium2-implementation-spec.md §3.1): exact category match, computed by
+        // Al2ResultCalculator, never by the aluminium formula loop below; no calculation_formula rows are run.
+        if (al2ResultCalculator != null && Aluminium2Sector.isAluminium2Calculation(allAnswers)) {
+            return computeAluminium2(calculation, allAnswers, calculationId);
+        }
         // Aluminium (and any non-steel) calculation: unchanged behaviour (all active formulas,
-        // DEFAULT_REPORT_YEAR), except that IRON_AND_STEEL-flow (and, defensively, CEMENT-flow;
+        // report year from the reporting period), except that IRON_AND_STEEL-flow (and, defensively, CEMENT-flow;
         // none seeded) formulas are never run.
-        int reportYear = DEFAULT_REPORT_YEAR;
+        int factorYear = ALUMINIUM_FACTOR_DATA_YEAR;
+        // Report year = year of the reporting period (CBAM_REPORTING_PERIOD_FROM, else _TO), as for
+        // iron & steel and cement. Only if no period can be read, the factor data year is kept as before.
+        int reportYear = SteelSector.resolveReportingYear(allAnswers).orElse(ALUMINIUM_FACTOR_DATA_YEAR);
         List<CalculationFormula> formulas = formulaRepository.findByIsActiveTrue().stream()
                         .filter(f -> !SteelSector.FLOW_CODE.equals(f.getFlowCode()))
                         .filter(f -> !CementSector.FLOW_CODE.equals(f.getFlowCode()))
+                        .filter(f -> !Aluminium2Sector.FLOW_CODE.equals(f.getFlowCode()))
                         .collect(Collectors.toList());
 
         log.info("Loaded {} active formulas and {} answers for calculationId={}", formulas.size(), allAnswers.size(), calculationId);
@@ -264,7 +283,7 @@ public class CalculationResultService extends AbstractLoggingService {
 
         for (CalculationFormula formula : formulas) {
             try {
-                List<CalculationResultItem> items = processFormula(formula, calculation, allAnswers, reportYear, country);
+                List<CalculationResultItem> items = processFormula(formula, calculation, allAnswers, factorYear, country);
                 if (!items.isEmpty()) {
                     log.info("Formula {} produced {} result(s)", formula.getCode(), items.size());
                 }
@@ -432,6 +451,40 @@ public class CalculationResultService extends AbstractLoggingService {
         result.getItems().addAll(allItems);
         result = resultRepository.save(result);
         log.info("Computed cement result: {} items, {} warnings, total={} for calculationId={}",
+                allItems.size(), outcome.warnings().size(), outcome.totalEmissions(), calculationId);
+        logEnd("CalculationResultService#computeAndStore");
+        return result;
+    }
+
+    /**
+     * Aluminium II: result computed by {@link Al2ResultCalculator} (spec §3). total_emissions = sum of
+     * AL2_RESULT_EMBEDDED_DIR (t CO2e); report_year = Y_rep (actual) or Y_imp (default); item units are
+     * set by the calculator.
+     */
+    private CalculationResult computeAluminium2(Calculation calculation, List<CalculationAnswer> allAnswers,
+            Long calculationId) {
+        Al2ResultCalculator.Outcome outcome = al2ResultCalculator.compute(allAnswers,
+                resolveInstallationCountry(calculation, Al2ResultCalculator.installationRef(allAnswers)));
+        CalculationResult result = new CalculationResult();
+        result.setCalculation(calculation);
+        result.setReportYear(outcome.reportYear() != null ? outcome.reportYear() : 0);
+        boolean periodError = outcome.warnings().stream()
+                .anyMatch(w -> "AL2_E_PERIOD".equals(w.get("code")));
+        result.setStatus(outcome.reportYear() == null || periodError ? "ERROR" : "COMPUTED");
+        result.setTotalEmissions(outcome.totalEmissions());
+        try {
+            result.setWarningsJson(objectMapper.writeValueAsString(outcome.warnings()));
+        } catch (Exception e) {
+            result.setWarningsJson("[]");
+        }
+        result = resultRepository.save(result);
+        List<CalculationResultItem> allItems = new ArrayList<>(outcome.items());
+        for (CalculationResultItem item : allItems) {
+            item.setResult(result);
+        }
+        result.getItems().addAll(allItems);
+        result = resultRepository.save(result);
+        log.info("Computed Aluminium II result: {} items, {} warnings, total={} for calculationId={}",
                 allItems.size(), outcome.warnings().size(), outcome.totalEmissions(), calculationId);
         logEnd("CalculationResultService#computeAndStore");
         return result;
@@ -939,9 +992,9 @@ public class CalculationResultService extends AbstractLoggingService {
 
         List<CalculationResultItem> items = new ArrayList<>();
         int entryIndex = 0;
-        // Existing default (kgCO2e/kg), also used for EU-member rows. NOT found in
-        // docs/cbam-sources: see OPEN_QUESTIONS.md "Aluminium / unsourced constants" and
-        // "EU-member external unwrought". Expression (post-026): kg * kgCO2e/kg / 1000 = t CO2e.
+        // Existing default (kgCO2e/kg) for non-EU rows without known emissions. NOT found in
+        // docs/cbam-sources: see OPEN_QUESTIONS.md "Aluminium / unsourced constants".
+        // Expression (post-026): kg * kgCO2e/kg / 1000 = t CO2e.
         BigDecimal defaultEmbeddedEf = new BigDecimal("10.49");
 
         for (CalculationAnswer answer : entryAnswers) {
@@ -958,10 +1011,13 @@ public class CalculationResultService extends AbstractLoggingService {
                 }
 
                 String clanicaEu = node.has("clanica_eu") ? node.get("clanica_eu").asText() : null;
+                String drzava = node.has("drzava") ? node.get("drzava").asText() : null;
                 String emisijePoznate = node.has("emisije_poznate") ? node.get("emisije_poznate").asText() : null;
                 BigDecimal embeddedEf;
-                if ("EU_MEMBER".equalsIgnoreCase(clanicaEu)) {
-                    embeddedEf = defaultEmbeddedEf;
+                if (isZeroEmbeddedOrigin(clanicaEu, drzava)) {
+                    // IR (EU) 2025/2547 Annex III, point B (p. 72): a precursor originating in the Union
+                    // or in a country / territory of Annex III point 1 to Reg. (EU) 2023/956 counts as zero.
+                    embeddedEf = BigDecimal.ZERO;
                 } else if ("YES".equalsIgnoreCase(emisijePoznate)) {
                     embeddedEf = parseBigDecimal(
                             node.has("ugradjene_emisije") ? node.get("ugradjene_emisije").asText() : null);
@@ -996,6 +1052,28 @@ public class CalculationResultService extends AbstractLoggingService {
         }
 
         return items;
+    }
+
+    /**
+     * Countries and territories of Annex III, point 1 to Reg. (EU) 2023/956 (consolidated
+     * 20.10.2025, Annex III): CBAM does not apply to goods originating there. Names as stored in
+     * the countries table (pre/032) and as printed in the Annex.
+     */
+    static final Set<String> ANNEX_III_POINT_1_ORIGINS = Set.of(
+            "iceland", "liechtenstein", "norway", "switzerland",
+            "büsingen", "busingen", "heligoland", "livigno", "ceuta", "melilla");
+
+    /**
+     * IR (EU) 2025/2547 Annex III, point B (p. 72): "If a precursor i originates in the Union or in
+     * one of the countries or territories exempted pursuant to point 1 of Annex III to Regulation
+     * (EU) 2023/956 the specific direct or indirect embedded emissions of that precursor shall be
+     * counted as zero."
+     */
+    static boolean isZeroEmbeddedOrigin(String clanicaEu, String country) {
+        if ("EU_MEMBER".equalsIgnoreCase(clanicaEu)) {
+            return true;
+        }
+        return country != null && ANNEX_III_POINT_1_ORIGINS.contains(country.trim().toLowerCase(java.util.Locale.ROOT));
     }
 
     // ---------------------------------------------------------------
